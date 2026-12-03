@@ -19,7 +19,7 @@
   }
 
   const serviceHints = Object.freeze({
-    netflix: "Check your plan, title availability and account playback quality. For Windows Ultra HD, check Netflix's current OS, browser, HEVC and display requirements. macOS has different browser limits. Use Playback Settings above and the official requirements below.",
+    netflix: "Check your plan, title availability and account playback quality. For Windows Ultra HD, check Netflix's current OS, browser, HEVC and display requirements. macOS has different browser limits. Use the Netflix playback settings button above and the official requirements below.",
     "prime-video": "Check the player's streaming quality choice and title availability. Browser playback can differ from the Prime Video app or a TV device.",
     "disney-plus": "Check the app's data usage setting and title formats. Browser playback may have different limits from a supported TV device.",
     "hbo-max": "Check your subscription tier, title format and device support. A 4K title badge does not confirm 4K browser playback.",

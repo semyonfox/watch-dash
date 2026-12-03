@@ -1045,7 +1045,7 @@
     );
 
     toast.querySelector("[data-watch-dash-speed-value]").textContent =
-      `${value.toFixed(2)}x`;
+      `${value.toFixed(2)}×`;
     toast.classList.add("watch-dash-speed-toast--visible");
 
     if (speedToastTimer) {
@@ -1077,7 +1077,7 @@
     const value = document.createElement("div");
     value.className = "watch-dash-speed-toast__value";
     value.dataset.watchDashSpeedValue = "";
-    value.textContent = "1.00x";
+    value.textContent = "1.00×";
 
     content.append(label, value);
     toast.append(content);
@@ -1129,38 +1129,41 @@
         align-items: center;
         min-width: 104px;
         padding: 9px 16px 10px;
-        border: 1px solid rgba(140, 160, 184, 0.28);
-        border-radius: 8px;
-        background: rgba(7, 11, 18, 0.92);
-        color: #d8e3f2;
-        box-shadow: 0 14px 34px rgba(0, 5, 16, 0.44);
-        backdrop-filter: blur(10px);
-        font: 13px/1.2 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 12px;
+        background: rgba(18, 21, 26, 0.94);
+        color: #e8ebef;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);
+        font: 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         pointer-events: none;
         opacity: 0;
-        transform: translate(-50%, -8px) scale(0.98);
-        transition: opacity 140ms ease, transform 140ms ease;
+        transform: translate(-50%, -6px) scale(0.97);
+        transition: opacity 120ms cubic-bezier(0.215, 0.61, 0.355, 1), transform 120ms cubic-bezier(0.215, 0.61, 0.355, 1);
       }
 
       .watch-dash-speed-toast--visible {
         opacity: 1;
         transform: translate(-50%, 0) scale(1);
+        transition-duration: 150ms;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .watch-dash-speed-toast {
+          transition: none;
+        }
       }
 
       .watch-dash-speed-toast__label {
-        color: #8faeff;
-        font-size: 11px;
-        font-weight: 800;
-        letter-spacing: 0;
-        text-transform: uppercase;
+        color: #a9b1bb;
+        font-size: 12px;
+        font-weight: 500;
       }
 
       .watch-dash-speed-toast__value {
         margin-top: 1px;
         color: #f4f8ff;
         font-size: 26px;
-        font-weight: 900;
-        letter-spacing: 0;
+        font-weight: 700;
         font-variant-numeric: tabular-nums;
       }
 

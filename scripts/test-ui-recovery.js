@@ -256,6 +256,13 @@ for (const surface of ["popup", "options"]) {
     assert.strictEqual(writes.length, 4, "pagehide flushes the latest change");
     response = undefined;
     poll();
+    assert.strictEqual(
+      document.body.dataset.connected,
+      "stale",
+      "one missed poll keeps the last reading",
+    );
+    poll();
+    poll();
     assert.strictEqual(document.body.dataset.connected, "false");
     assert.strictEqual(element("enableSite").hidden, false);
     granted = false;

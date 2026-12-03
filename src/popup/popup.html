@@ -1,40 +1,37 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>WatchDash</title>
+    <link rel="stylesheet" href="../shared/ui.css" />
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <main class="shell">
       <header class="topbar">
-        <div class="brand">
-          <img
-            class="brand-mark"
-            src="../assets/watchdash-mark.png"
-            alt=""
-            width="36"
-            height="36"
-            aria-hidden="true"
-          />
-          <div class="brand-copy">
-            <h1><span>Watch</span><span>Dash</span></h1>
-            <p class="platform-line">
-              <span class="dot" aria-hidden="true"></span>
-              <span id="platform" class="platform">No active player</span>
-            </p>
-          </div>
+        <img
+          class="brand-mark"
+          src="../assets/watchdash-mark.png"
+          alt=""
+          width="32"
+          height="32"
+          aria-hidden="true"
+        />
+        <div class="brand-copy">
+          <h1>Watch<span class="brand-accent">Dash</span></h1>
+          <p class="platform-line">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="platform" class="platform">Looking for a player…</span>
+          </p>
         </div>
-        <button id="openSettings" type="button" class="secondary-action">
-          Settings
-        </button>
-        <label class="power-switch" title="Enable WatchDash">
+        <button id="openSettings" type="button">Settings</button>
+        <label class="power-switch" title="Turn WatchDash on or off">
           <input
             id="enabled"
             data-setting="enabled"
             type="checkbox"
-            aria-label="Enable WatchDash"
+            aria-label="WatchDash on"
           />
           <span class="switch-track" aria-hidden="true">
             <span class="switch-thumb"></span>
@@ -53,47 +50,33 @@
 
       <section
         id="connectionHelp"
-        class="panel"
-        aria-label="Connect a player"
+        class="panel connection-help"
+        aria-labelledby="connectionHeading"
         hidden
       >
+        <h2 id="connectionHeading">No player on this tab</h2>
         <p>
-          Open a video on a supported service, start playback, then reopen
-          WatchDash. If it is already open, reload the tab.
+          Start a video on a supported service, then reopen WatchDash. If the
+          tab was open before WatchDash was installed, reload it.
         </p>
-        <p class="hint">Your preferences apply when a player connects.</p>
         <button
           id="enableSite"
-          class="secondary-action wide-action site-access"
+          class="primary-action"
           type="button"
           hidden
           aria-describedby="siteAccessHint"
         >
-          Enable on This Site
+          Enable on this site
         </button>
         <p id="siteAccessHint" class="hint">
-          For other HTML5 video sites, allow access to this site across visits.
-          Review or remove custom sites in Settings.
+          For other sites with HTML5 video, this asks for access to the current
+          site only. Review or remove custom sites in Settings.
         </p>
-        <p id="siteStatus" role="status" aria-atomic="true"></p>
+        <p id="siteStatus" class="status-line" role="status" aria-atomic="true"></p>
       </section>
-      <details class="player-help">
-        <summary>Players and shortcuts</summary>
-        <p class="hint">
-          Netflix, Prime Video, Disney+, Max, Hulu, Apple TV+, Peacock,
-          Paramount+, YouTube, Crunchyroll, Tubi, Roku, Pluto TV and local
-          Jellyfin.
-        </p>
-        <p class="hint">
-          Page shortcuts default to Alt+[ and Alt+] for speed and Alt+&#92; to reset.
-          Customise or disable individual bindings in Settings. Browser extension command shortcuts are configured separately.
-        </p>
-      </details>
-      <section class="panel speed-panel" aria-label="Playback speed">
-        <div class="panel-title">
-          <h2>Playback Speed</h2>
-          <span id="speedBadge" class="chip chip-speed">1.00x</span>
-        </div>
+
+      <section class="panel speed-panel" aria-labelledby="speedHeading">
+        <h2 id="speedHeading">Playback speed</h2>
         <div class="speed-readout">
           <button
             id="decrease"
@@ -103,14 +86,18 @@
           >
             &minus;
           </button>
-          <input
-            id="speedNumber"
-            type="number"
-            min="0.25"
-            max="16"
-            step="0.05"
-            aria-label="Target speed"
-          />
+          <label class="speed-value">
+            <input
+              id="speedNumber"
+              type="number"
+              inputmode="decimal"
+              min="0.25"
+              max="16"
+              step="0.05"
+              aria-label="Target speed"
+            />
+            <span aria-hidden="true">×</span>
+          </label>
           <button
             id="increase"
             class="step-button"
@@ -130,35 +117,32 @@
           aria-label="Target playback speed"
         />
         <div class="presets" role="group" aria-label="Speed presets">
-          <button type="button" data-speed="0.5">0.5x</button>
-          <button type="button" data-speed="0.75">0.75x</button>
-          <button type="button" data-speed="1">1x</button>
-          <button type="button" data-speed="1.25">1.25x</button>
-          <button type="button" data-speed="1.5">1.5x</button>
-          <button type="button" data-speed="2">2x</button>
-          <button type="button" data-speed="4">4x</button>
+          <button type="button" data-speed="0.5">0.5×</button>
+          <button type="button" data-speed="0.75">0.75×</button>
+          <button type="button" data-speed="1">1×</button>
+          <button type="button" data-speed="1.25">1.25×</button>
+          <button type="button" data-speed="1.5">1.5×</button>
+          <button type="button" data-speed="2">2×</button>
+          <button type="button" data-speed="4">4×</button>
         </div>
         <div class="speed-tools">
-          <label class="field">
+          <label class="field step-field">
             <span>Step</span>
             <input
               id="speedStep"
               type="number"
+              inputmode="decimal"
               min="0.01"
               max="1"
               step="0.01"
             />
           </label>
-          <button id="reset" class="secondary-action" type="button">
-            Reset 1x
-          </button>
+          <button id="reset" type="button">Reset to 1×</button>
         </div>
       </section>
 
-      <section class="panel" aria-label="Controls">
-        <div class="panel-title">
-          <h2>Controls</h2>
-        </div>
+      <section class="panel" aria-labelledby="controlsHeading">
+        <h2 id="controlsHeading">Controls</h2>
         <div class="toggle-grid">
           <label class="toggle-card">
             <input
@@ -166,7 +150,7 @@
               data-setting="speedControls"
               type="checkbox"
             />
-            <span class="tile-title">Speed Control</span>
+            <span class="tile-title">Speed control</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label class="toggle-card">
@@ -185,12 +169,12 @@
           </label>
           <label class="toggle-card" data-action-setting="skipIntros" hidden>
             <input id="skipIntros" data-setting="skipIntros" type="checkbox" />
-            <span class="tile-title">Intros</span>
+            <span class="tile-title">Skip intros</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label class="toggle-card" data-action-setting="skipRecaps" hidden>
             <input id="skipRecaps" data-setting="skipRecaps" type="checkbox" />
-            <span class="tile-title">Recaps</span>
+            <span class="tile-title">Skip recaps</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label class="toggle-card" data-action-setting="skipCredits" hidden>
@@ -199,7 +183,7 @@
               data-setting="skipCredits"
               type="checkbox"
             />
-            <span class="tile-title">Credits</span>
+            <span class="tile-title">Skip credits</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label
@@ -212,7 +196,7 @@
               data-setting="autoNextEpisode"
               type="checkbox"
             />
-            <span class="tile-title">Next Episode</span>
+            <span class="tile-title">Next episode</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label
@@ -225,7 +209,7 @@
               data-setting="continuePlaying"
               type="checkbox"
             />
-            <span class="tile-title">Continue</span>
+            <span class="tile-title">Continue playing</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
         </div>
@@ -233,13 +217,13 @@
 
       <section
         id="youtubePanel"
-        class="panel service-panel"
-        aria-label="YouTube assist"
+        class="panel"
+        aria-labelledby="youtubeHeading"
         hidden
       >
         <div class="panel-title">
-          <h2>YouTube Assist</h2>
-          <span id="youtubeAdState" class="chip chip-quality">Ready</span>
+          <h2 id="youtubeHeading">YouTube</h2>
+          <span id="youtubeAdState" class="chip">No ad</span>
         </div>
         <div class="toggle-grid">
           <label class="toggle-card">
@@ -248,7 +232,7 @@
               data-setting="youtubeQualityControls"
               type="checkbox"
             />
-            <span class="tile-title">Set Quality</span>
+            <span class="tile-title">Set quality</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label class="toggle-card">
@@ -257,7 +241,7 @@
               data-setting="youtubeAutoSkipAds"
               type="checkbox"
             />
-            <span class="tile-title">Skip Ads</span>
+            <span class="tile-title">Skip ads</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label class="toggle-card">
@@ -266,28 +250,24 @@
               data-setting="youtubeAdSpeedup"
               type="checkbox"
             />
-            <span class="tile-title">Ad Speed</span>
+            <span class="tile-title">Speed up ads</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
         </div>
-        <div class="inline-statuses">
-          <div id="youtubeAdSpeedState" class="inline-status">
-            Ad speed: 16x
-          </div>
-          <div id="youtubeQualityState" class="inline-status">
-            Quality: pending
-          </div>
-        </div>
+        <p class="hint">
+          <span id="youtubeAdSpeedState">Ads play at 16×</span>.
+          <span id="youtubeQualityState">Quality pending</span>.
+        </p>
       </section>
 
       <section
-        class="panel quality-panel"
-        aria-label="Quality target"
+        class="panel"
+        aria-labelledby="qualityHeading"
         aria-describedby="qualityHint"
       >
         <div class="panel-title">
-          <h2>Quality Target</h2>
-          <span id="qualityTargetLabel" class="chip chip-quality">1080p</span>
+          <h2 id="qualityHeading">Quality target</h2>
+          <span id="qualityTargetLabel" class="chip">1080p</span>
         </div>
         <input
           id="qualityTarget"
@@ -299,7 +279,7 @@
           aria-label="Quality target"
           aria-describedby="qualityHint"
         />
-        <div class="quality-ticks" aria-hidden="true">
+        <div class="range-ticks" aria-hidden="true">
           <span>480</span>
           <span>720</span>
           <span>1080</span>
@@ -307,44 +287,47 @@
           <span>4K</span>
         </div>
         <p id="qualityHint" class="hint">
-          The target compares decoded resolution. It does not force DRM quality.
-          YouTube can apply it when Set Quality is on.
+          Compared with the decoded resolution. It does not force DRM quality.
+          YouTube applies it when Set quality is on.
         </p>
-        <button
-          id="openQuality"
-          class="secondary-action wide-action"
-          type="button"
-        >
-          Playback Settings Unavailable
+        <button id="openQuality" type="button" hidden>
+          Playback settings
         </button>
       </section>
 
       <section class="status panel" aria-labelledby="diagnosticsHeading">
-        <div class="panel-title">
-          <h2 id="diagnosticsHeading">Playback Status</h2>
-        </div>
-        <div id="rateRow" class="diag-row">
-          <span class="diag-label">Rate</span>
-          <span id="rateValue" class="diag-value" data-state="unknown">--</span>
-        </div>
-        <div id="resolution" class="diag-row">
-          <span class="diag-label">Resolution</span>
-          <span id="resolutionValue" class="diag-value" data-state="unknown"
-            >unavailable</span
-          >
-        </div>
-        <div id="frames" class="diag-row">
-          <span class="diag-label">Frames</span>
-          <span id="framesValue" class="diag-value" data-state="unknown"
-            >unavailable</span
-          >
-        </div>
-        <div id="lastAction" class="diag-row">
-          <span class="diag-label">Last action</span>
-          <span id="lastActionValue" class="diag-value" data-state="unknown"
-            >none</span
-          >
-        </div>
+        <h2 id="diagnosticsHeading">Playback status</h2>
+        <p id="staleNotice" class="stale-notice">
+          Lost contact with the player. Showing the last reading.
+        </p>
+        <p class="status-empty hint">
+          Live rate, resolution and frame counts show here once a player
+          connects.
+        </p>
+        <dl class="diag-list">
+          <div id="rateRow" class="diag-row">
+            <dt class="diag-label">Rate</dt>
+            <dd id="rateValue" class="diag-value" data-state="unknown">–</dd>
+          </div>
+          <div id="resolution" class="diag-row">
+            <dt class="diag-label">Resolution</dt>
+            <dd id="resolutionValue" class="diag-value" data-state="unknown">
+              Unavailable
+            </dd>
+          </div>
+          <div id="frames" class="diag-row">
+            <dt class="diag-label">Frames</dt>
+            <dd id="framesValue" class="diag-value" data-state="unknown">
+              Unavailable
+            </dd>
+          </div>
+          <div id="lastAction" class="diag-row">
+            <dt class="diag-label">Last action</dt>
+            <dd id="lastActionValue" class="diag-value" data-state="unknown">
+              None
+            </dd>
+          </div>
+        </dl>
         <div
           id="statusLiveRegion"
           class="sr-only"
@@ -353,60 +336,95 @@
         ></div>
       </section>
 
+      <details class="panel">
+        <summary>Speed memory and this site</summary>
+        <label class="field">
+          <span>Remember speeds</span>
+          <select id="speedMemory">
+            <option value="global">One speed everywhere</option>
+            <option value="platform">Per service</option>
+            <option value="site">Per site</option>
+          </select>
+        </label>
+        <label class="toggle-card">
+          <input id="disableSite" type="checkbox" />
+          <span class="tile-title">Turn off on this site</span>
+          <span class="mini-switch" aria-hidden="true"></span>
+        </label>
+        <p class="hint">
+          A turned-off site gets no speed changes, hotkeys or automation.
+          WatchDash syncs up to 20 remembered speeds and 20 turned-off sites.
+        </p>
+      </details>
+
+      <details class="panel">
+        <summary>Supported players and shortcuts</summary>
+        <p class="hint">
+          Netflix, Prime Video, Disney+, Max, Hulu, Apple TV+, Peacock,
+          Paramount+, YouTube, Crunchyroll, Tubi, Roku, Pluto TV and local
+          Jellyfin.
+        </p>
+        <p class="hint">
+          Page shortcuts default to <kbd>Alt</kbd>+<kbd>[</kbd> and
+          <kbd>Alt</kbd>+<kbd>]</kbd> for speed and <kbd>Alt</kbd>+<kbd>&#92;</kbd>
+          to reset. Change or turn them off in Settings. Your browser manages
+          extension command shortcuts separately.
+        </p>
+      </details>
+
+      <details class="panel">
+        <summary>Quality capability guidance</summary>
+        <p id="qualityGuidance" class="hint"></p>
+        <p class="hint">These checks run locally and nothing is stored or sent.</p>
+        <ul class="link-list">
+          <li>
+            <a
+              href="https://help.netflix.com/en/node/30081"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Netflix browser requirements</a
+            >
+          </li>
+          <li>
+            <a
+              href="https://help.netflix.com/en/node/23931"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Netflix Windows and Ultra HD checklist</a
+            >
+          </li>
+        </ul>
+      </details>
+
       <details class="panel backup-panel">
-        <summary id="backupHeading">Settings backup</summary>
+        <summary id="backupHeading">Back up settings</summary>
         <label class="field">
           <span>Settings JSON</span>
           <textarea
             id="importExportText"
             rows="4"
             spellcheck="false"
-            placeholder="Export fills this box. Paste saved settings here to import."
             aria-describedby="backupHint backupStatus"
           ></textarea>
         </label>
         <p id="backupHint" class="hint">
-          Import replaces all settings. Missing values use defaults. Export
-          backs up every platform.
+          Export fills this box and copies it. To restore, paste saved settings
+          and import. Import replaces everything, and missing values use
+          defaults.
         </p>
         <p id="backupStatus" role="status" class="backup-status"></p>
         <div class="backup-actions">
           <button id="exportButton" class="primary-action" type="button">
             Export
           </button>
-          <button id="importButton" class="secondary-action" type="button">
-            Import
-          </button>
-          <button
-            id="resetDefaultsButton"
-            class="secondary-action"
-            type="button"
-          >
-            Reset Defaults
-          </button>
-          <button
-            id="cancelReset"
-            class="secondary-action"
-            type="button"
-            hidden
-          >
-            Cancel reset
+          <button id="importButton" type="button">Import</button>
+        </div>
+        <div class="danger-zone">
+          <button id="cancelReset" type="button" hidden>Cancel reset</button>
+          <button id="resetDefaultsButton" class="danger-action" type="button">
+            Reset to defaults
           </button>
         </div>
-      </details>
-      <details class="panel">
-        <summary>Speed memory and site control</summary>
-        <label for="speedMemory">Remember speeds</label>
-        <select id="speedMemory"><option value="global">Global default</option><option value="platform">Per platform</option><option value="site">Per site</option></select>
-        <label><input id="disableSite" type="checkbox"> Disable WatchDash on this site</label>
-        <p class="hint">Site exclusions stop speed changes, hotkeys and automation. Up to 20 recent speeds and 20 excluded origins are synced.</p>
-      </details>
-      <details class="panel">
-        <summary>Quality capability guidance</summary>
-        <p id="qualityGuidance" class="hint"></p>
-        <p class="hint">Checks run locally and are not stored or sent anywhere.</p>
-        <a href="https://help.netflix.com/en/node/30081" target="_blank" rel="noopener noreferrer">Netflix browser requirements</a>
-        <a href="https://help.netflix.com/en/node/23931" target="_blank" rel="noopener noreferrer">Netflix Windows and Ultra HD checklist</a>
       </details>
     </main>
 

@@ -1,36 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>WatchDash Settings</title>
+    <title>WatchDash settings</title>
+    <link rel="stylesheet" href="../shared/ui.css" />
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
     <main class="shell">
       <header class="topbar">
-        <div class="brand">
-          <img
-            class="brand-mark"
-            src="../assets/watchdash-mark.png"
-            alt=""
-            width="44"
-            height="44"
-            aria-hidden="true"
-          />
-          <div class="brand-copy">
-            <h1><span>Watch</span><span>Dash</span> Settings</h1>
-            <p class="tagline">
-              Playback speed, auto-skip, and diagnostics for supported players
-            </p>
-          </div>
+        <img
+          class="brand-mark"
+          src="../assets/watchdash-mark.png"
+          alt=""
+          width="40"
+          height="40"
+          aria-hidden="true"
+        />
+        <div class="brand-copy">
+          <h1>Watch<span class="brand-accent">Dash</span> settings</h1>
+          <p class="tagline">
+            Speed, auto-skip and playback diagnostics for supported players
+          </p>
         </div>
-        <label class="power-switch" title="Enable WatchDash">
+        <label class="power-switch" title="Turn WatchDash on or off">
           <input
             id="enabled"
             data-setting="enabled"
             type="checkbox"
-            aria-label="Enable WatchDash"
+            aria-label="WatchDash on"
           />
           <span class="switch-track" aria-hidden="true">
             <span class="switch-thumb"></span>
@@ -47,17 +46,16 @@
         <button id="retrySettings" type="button" hidden>Retry</button>
       </div>
 
-      <section class="panel speed-panel" aria-labelledby="playbackHeading">
-        <div class="panel-title">
-          <h2 id="playbackHeading">Playback Speed</h2>
-          <span id="speedChip" class="chip chip-speed">1.00x</span>
-        </div>
+      <section class="panel" aria-labelledby="playbackHeading">
+        <h2 id="playbackHeading">Playback speed</h2>
         <div class="speed-row">
           <label class="field">
             <span>Target speed</span>
             <input
               id="targetSpeed"
+              class="speed-input"
               type="number"
+              inputmode="decimal"
               min="0.25"
               max="16"
               step="0.05"
@@ -74,41 +72,115 @@
           />
         </div>
         <div class="field-grid">
-          <label class="field">
-            <span>Step size</span>
+          <div class="field-with-hint">
+            <label class="field">
+              <span>Step size</span>
+              <input
+                id="speedStep"
+                type="number"
+                inputmode="decimal"
+                min="0.01"
+                max="1"
+                step="0.01"
+                aria-describedby="speedStepHint"
+              />
+            </label>
+            <p id="speedStepHint" class="hint">
+              How far hotkeys and the popup buttons move per press, 0.01 to 1.
+            </p>
+          </div>
+          <div class="field-with-hint">
+            <label class="field">
+              <span>Maximum speed</span>
+              <input
+                id="maxSpeed"
+                type="number"
+                inputmode="decimal"
+                min="0.25"
+                max="16"
+                step="0.25"
+                aria-describedby="maxSpeedHint"
+              />
+            </label>
+            <p id="maxSpeedHint" class="hint">
+              The upper limit for every speed control, 0.25 to 16.
+            </p>
+          </div>
+        </div>
+        <div class="toggle-grid">
+          <label class="toggle-card">
             <input
-              id="speedStep"
-              type="number"
-              min="0.01"
-              max="1"
-              step="0.01"
-              aria-describedby="speedStepHint"
+              id="speedControls"
+              data-setting="speedControls"
+              type="checkbox"
+            />
+            <span class="tile-title">Speed control</span>
+            <span class="mini-switch" aria-hidden="true"></span>
+          </label>
+          <label class="toggle-card">
+            <input id="hotkeys" data-setting="hotkeys" type="checkbox" />
+            <span class="tile-title">Page hotkeys</span>
+            <span class="mini-switch" aria-hidden="true"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="hotkeysHeading">
+        <h2 id="hotkeysHeading">Page hotkeys</h2>
+        <p id="hotkeyHint" class="hint">
+          Write <code>code:BracketRight</code> for a physical key or
+          <code>key:]</code> for the typed character, after optional
+          <code>Alt+</code> then <code>Shift+</code>. Leave a field blank to turn
+          that shortcut off. If two bindings match, increase wins, then
+          decrease, then reset.
+        </p>
+        <div class="field-grid">
+          <label class="field">
+            <span>Increase speed</span>
+            <input
+              id="increaseHotkey"
+              type="text"
+              maxlength="60"
+              spellcheck="false"
+              autocomplete="off"
+              aria-describedby="hotkeyHint"
             />
           </label>
           <label class="field">
-            <span>Max speed</span>
+            <span>Decrease speed</span>
             <input
-              id="maxSpeed"
-              type="number"
-              min="0.25"
-              max="16"
-              step="0.25"
-              aria-describedby="maxSpeedHint"
+              id="decreaseHotkey"
+              type="text"
+              maxlength="60"
+              spellcheck="false"
+              autocomplete="off"
+              aria-describedby="hotkeyHint"
+            />
+          </label>
+          <label class="field">
+            <span>Reset speed</span>
+            <input
+              id="resetHotkey"
+              type="text"
+              maxlength="60"
+              spellcheck="false"
+              autocomplete="off"
+              aria-describedby="hotkeyHint"
             />
           </label>
         </div>
-        <p id="speedStepHint" class="hint">
-          How far the hotkeys and popup arrows move per press (0.01 to 1).
-        </p>
-        <p id="maxSpeedHint" class="hint">
-          Upper limit for every speed control (0.25 to 16).
+        <p class="hint">
+          Hotkeys only run on pages where WatchDash is active, and never while
+          you type in a field or hold Ctrl, Meta or AltGr. Your browser manages
+          extension command shortcuts separately in its extension shortcut
+          settings.
         </p>
       </section>
 
-      <section class="panel quality-panel" aria-labelledby="qualityHeading">
+      <section class="panel" aria-labelledby="qualityHeading">
         <div class="panel-title">
-          <h2 id="qualityHeading">Quality Target</h2>
-          <span id="qualityTargetLabel" class="chip chip-quality">1080p</span>
+          <h2 id="qualityHeading">Quality target</h2>
+          <span id="qualityTargetLabel" class="chip">1080p</span>
         </div>
         <input
           id="qualityTarget"
@@ -120,13 +192,17 @@
           aria-label="Quality target"
           aria-describedby="qualityHint"
         />
-        <div class="quality-ticks" aria-hidden="true">
+        <div class="range-ticks" aria-hidden="true">
           <span>480</span>
           <span>720</span>
           <span>1080</span>
           <span>1440</span>
           <span>4K</span>
         </div>
+        <p id="qualityHint" class="hint">
+          WatchDash compares the decoded resolution with this target. It does
+          not force account, browser or DRM quality.
+        </p>
         <div class="toggle-grid">
           <label class="toggle-card">
             <input
@@ -134,43 +210,23 @@
               data-setting="qualityDiagnostics"
               type="checkbox"
             />
-            <span class="tile-title">Quality Diagnostics</span>
-            <span class="mini-switch" aria-hidden="true"></span>
-          </label>
-          <label class="toggle-card">
-            <input
-              id="speedControls"
-              data-setting="speedControls"
-              type="checkbox"
-            />
-            <span class="tile-title">Speed Control</span>
-            <span class="mini-switch" aria-hidden="true"></span>
-          </label>
-          <label class="toggle-card">
-            <input id="hotkeys" data-setting="hotkeys" type="checkbox" />
-            <span class="tile-title">Hotkeys</span>
+            <span class="tile-title">Quality diagnostics</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
         </div>
-        <p id="qualityHint" class="hint">
-          The target compares decoded resolution against your pick. It does not
-          force account, browser, or DRM quality.
-        </p>
       </section>
 
       <section class="panel" aria-labelledby="automationHeading">
-        <div class="panel-title">
-          <h2 id="automationHeading">Automation</h2>
-        </div>
-        <div class="toggle-grid wide-grid">
+        <h2 id="automationHeading">Automation</h2>
+        <div class="toggle-grid">
           <label class="toggle-card">
             <input id="skipIntros" data-setting="skipIntros" type="checkbox" />
-            <span class="tile-title">Skip Intros</span>
+            <span class="tile-title">Skip intros</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label class="toggle-card">
             <input id="skipRecaps" data-setting="skipRecaps" type="checkbox" />
-            <span class="tile-title">Skip Recaps</span>
+            <span class="tile-title">Skip recaps</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label class="toggle-card">
@@ -179,7 +235,7 @@
               data-setting="skipCredits"
               type="checkbox"
             />
-            <span class="tile-title">Skip Credits</span>
+            <span class="tile-title">Skip credits</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label class="toggle-card">
@@ -188,7 +244,7 @@
               data-setting="autoNextEpisode"
               type="checkbox"
             />
-            <span class="tile-title">Next Episode</span>
+            <span class="tile-title">Next episode</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label class="toggle-card">
@@ -197,34 +253,45 @@
               data-setting="continuePlaying"
               type="checkbox"
             />
-            <span class="tile-title">Continue Playing</span>
+            <span class="tile-title">Continue playing</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
         </div>
-        <div class="field-grid single-field">
-          <label class="field">
-            <span>Click cooldown (ms)</span>
-            <input
-              id="clickCooldownMs"
-              type="number"
-              min="500"
-              max="10000"
-              step="50"
-              aria-describedby="cooldownHint"
-            />
-          </label>
+        <div class="field-grid">
+          <div class="field-with-hint">
+            <label class="field">
+              <span>Click cooldown (ms)</span>
+              <input
+                id="clickCooldownMs"
+                type="number"
+                inputmode="numeric"
+                min="500"
+                max="10000"
+                step="50"
+                aria-describedby="cooldownHint"
+              />
+            </label>
+            <p id="cooldownHint" class="hint">
+              The shortest gap between automatic clicks on the same control,
+              500 to 10000.
+            </p>
+          </div>
         </div>
-        <p id="cooldownHint" class="hint">
-          Minimum delay between automated clicks of the same control (500 to
-          10000).
+      </section>
+
+      <section class="panel" aria-labelledby="timingHeading">
+        <h2 id="timingHeading">Automation timing</h2>
+        <p class="hint">
+          A delay starts when a control appears and resets if it disappears.
+          Delays run from 0 to 30000 ms and cooldowns from 500 to 120000 ms. A
+          blank cooldown uses the service default, then the click cooldown
+          above.
         </p>
+        <div id="actionTimings" class="timing-grid"></div>
       </section>
 
       <section class="panel" aria-labelledby="youtubeHeading">
-        <div class="panel-title">
-          <h2 id="youtubeHeading">YouTube Assist</h2>
-          <span class="chip chip-quality">YouTube only</span>
-        </div>
+        <h2 id="youtubeHeading">YouTube</h2>
         <div class="toggle-grid">
           <label class="toggle-card">
             <input
@@ -232,7 +299,7 @@
               data-setting="youtubeQualityControls"
               type="checkbox"
             />
-            <span class="tile-title">Set Quality</span>
+            <span class="tile-title">Set quality</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label class="toggle-card">
@@ -241,7 +308,7 @@
               data-setting="youtubeAutoSkipAds"
               type="checkbox"
             />
-            <span class="tile-title">Skip Ads</span>
+            <span class="tile-title">Skip ads</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
           <label class="toggle-card">
@@ -250,121 +317,124 @@
               data-setting="youtubeAdSpeedup"
               type="checkbox"
             />
-            <span class="tile-title">Ad Speedup</span>
+            <span class="tile-title">Speed up ads</span>
             <span class="mini-switch" aria-hidden="true"></span>
           </label>
         </div>
-        <div class="field-grid single-field">
-          <label class="field">
-            <span>Ad speed (x)</span>
-            <input
-              id="youtubeAdSpeed"
-              type="number"
-              min="1"
-              max="16"
-              step="1"
-              aria-describedby="adSpeedHint"
-            />
-          </label>
+        <div class="field-grid">
+          <div class="field-with-hint">
+            <label class="field">
+              <span>Ad speed (×)</span>
+              <input
+                id="youtubeAdSpeed"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                max="16"
+                step="1"
+                aria-describedby="adSpeedHint"
+              />
+            </label>
+            <p id="adSpeedHint" class="hint">
+              Ads play at this speed, then your own speed comes back.
+            </p>
+          </div>
         </div>
-        <p id="adSpeedHint" class="hint">
-          Ads play at this rate, then playback restores to your pre-ad speed.
-        </p>
       </section>
 
-      <section class="panel platforms-panel" aria-labelledby="platformsHeading">
-        <div class="panel-title">
-          <h2 id="platformsHeading">Platforms</h2>
-        </div>
+      <section class="panel" aria-labelledby="platformsHeading">
+        <h2 id="platformsHeading">Supported services</h2>
         <p class="hint">
-          Each card lists only what its adapter can do. Chip state follows your
-          automation switches; cooldowns are per action.
+          What WatchDash can do on each service. Items marked off follow your
+          automation switches above.
         </p>
         <div id="platformList" class="platform-list"></div>
       </section>
 
-      <section class="panel backup-panel" aria-labelledby="backupHeading">
+      <section class="panel" aria-labelledby="sitesHeading">
         <div class="panel-title">
-          <h2 id="backupHeading">Backup</h2>
+          <h2 id="sitesHeading">Custom site access</h2>
+          <button id="refreshSites" type="button">Refresh</button>
         </div>
+        <p class="hint">
+          Sites you enabled from the popup. Removing one stops future injection
+          and revokes its permission. Reload any open tabs afterwards. Your
+          browser manages access to the built-in services.
+        </p>
+        <p id="siteAccessStatus" class="status-line" role="status"></p>
+        <ul id="customSites" class="site-list"></ul>
+      </section>
+
+      <section class="panel" aria-labelledby="disabledHeading">
+        <h2 id="disabledHeading">Turned-off sites</h2>
+        <label class="field">
+          <span>One origin per line, starting with http:// or https://</span>
+          <textarea
+            id="disabledOrigins"
+            rows="4"
+            spellcheck="false"
+            placeholder="https://example.com"
+            aria-describedby="disabledHint"
+          ></textarea>
+        </label>
+        <p id="disabledHint" class="hint">
+          WatchDash makes no speed changes and runs no hotkeys or automation on
+          these exact origins. Site access stays as it is.
+        </p>
+      </section>
+
+      <section class="panel" aria-labelledby="privacyHeading">
+        <h2 id="privacyHeading">Privacy</h2>
+        <div class="toggle-grid">
+          <label class="toggle-card">
+            <input
+              id="telemetryEnabled"
+              type="checkbox"
+              aria-describedby="telemetryHint"
+            />
+            <span class="tile-title">Anonymous usage and error counts</span>
+            <span class="mini-switch" aria-hidden="true"></span>
+          </label>
+        </div>
+        <p id="telemetryHint" class="hint">
+          Unavailable until the owner configures a self-hosted endpoint. When
+          on, it sends only screen and action counts and fixed error
+          categories, never visitor or playback data. Counts expire after 30
+          days and errors after 14. Browser privacy signals turn it off.
+        </p>
+        <p id="telemetryStatus" class="status-line" role="status"></p>
+      </section>
+
+      <section class="panel backup-panel" aria-labelledby="backupHeading">
+        <h2 id="backupHeading">Back up settings</h2>
         <label class="field">
           <span>Settings JSON</span>
           <textarea
             id="importExportText"
+            class="code-input"
             rows="6"
             spellcheck="false"
-            placeholder="Export fills this box. Paste saved settings here to import."
             aria-describedby="backupHint backupStatus"
           ></textarea>
         </label>
         <p id="backupHint" class="hint">
-          Import replaces all settings. Missing values use defaults. Export
-          backs up every platform.
+          Export fills this box and copies it. To restore, paste saved settings
+          and import. Import replaces everything, and missing values use
+          defaults.
         </p>
         <p id="backupStatus" role="status" class="backup-status"></p>
         <div class="backup-actions">
           <button id="exportButton" class="primary-action" type="button">
             Export
           </button>
-          <button id="importButton" class="secondary-action" type="button">
-            Import
-          </button>
-          <button
-            id="resetDefaultsButton"
-            class="secondary-action"
-            type="button"
-          >
-            Reset Defaults
-          </button>
-          <button
-            id="cancelReset"
-            class="secondary-action"
-            type="button"
-            hidden
-          >
-            Cancel reset
+          <button id="importButton" type="button">Import</button>
+        </div>
+        <div class="danger-zone">
+          <button id="cancelReset" type="button" hidden>Cancel reset</button>
+          <button id="resetDefaultsButton" class="danger-action" type="button">
+            Reset to defaults
           </button>
         </div>
-      </section>
-      <section class="panel" aria-labelledby="privacyHeading">
-        <h2 id="privacyHeading">Privacy</h2>
-        <label class="toggle-card"
-          ><input
-            id="telemetryEnabled"
-            type="checkbox"
-            aria-describedby="telemetryHint" /><span class="tile-title"
-            >Anonymous usage and errors</span
-          ><span class="mini-switch" aria-hidden="true"></span
-        ></label>
-        <p id="telemetryHint" class="hint">
-          Off until a self-hosted endpoint is configured. When enabled, sends
-          only screen/action counts and fixed error categories. No visitor
-          tracking or playback data. Counts expire after 30 days; errors after
-          14 days. Privacy signals disable collection.
-        </p>
-        <p id="telemetryStatus" role="status"></p>
-      </section>
-      <section class="panel"><h2>Disabled sites</h2>
-        <label for="disabledOrigins">One origin per line, including http:// or https://</label>
-        <textarea id="disabledOrigins" rows="5" placeholder="https://example.com"></textarea>
-        <p class="hint">WatchDash stops speed changes, hotkeys and automation on these exact origins. This does not revoke site access.</p>
-      </section>
-      <section class="panel"><h2>Page hotkeys</h2>
-        <p class="hint">Use code:BracketRight for a physical key or key:] for the typed character. Optional modifiers go in this order: Alt+ then Shift+. Leave a field blank to disable it. Ctrl, Meta, AltGraph, repeated keys and editable fields are ignored. If bindings overlap, increase wins before decrease and reset.</p>
-        <label for="increaseHotkey">Increase speed</label><input id="increaseHotkey" type="text" maxlength="60" spellcheck="false">
-        <label for="decreaseHotkey">Decrease speed</label><input id="decreaseHotkey" type="text" maxlength="60" spellcheck="false">
-        <label for="resetHotkey">Reset speed</label><input id="resetHotkey" type="text" maxlength="60" spellcheck="false">
-        <p class="hint">These shortcuts only run on pages with WatchDash active. The browser separately manages extension command shortcuts. Change those in your browser extension shortcut settings. The Hotkeys switch only disables page shortcuts.</p>
-      </section>
-      <section class="panel"><h2>Automation timing</h2>
-        <p class="hint">Delay starts when an eligible control appears and resets when it disappears. Values are milliseconds. Blank cooldowns use the adapter default, then the global click cooldown. Delays range from 0 to 30000 and cooldowns from 500 to 120000.</p>
-        <div id="actionTimings" class="field-grid"></div>
-      </section>
-      <section class="panel"><h2>Custom site access</h2>
-        <p class="hint">These sites were enabled with the popup. Built-in streaming platforms are separate and managed through your browser's extension permissions. Removing a site unregisters future scripts and revokes its optional permission. Reload existing tabs afterwards.</p>
-        <button id="refreshSites" type="button">Refresh sites</button>
-        <p id="siteAccessStatus" role="status"></p>
-        <ul id="customSites"></ul>
       </section>
     </main>
 

@@ -7,8 +7,8 @@
   const storageKey = defaults.storageKey;
   const qualityTargets = settingsTools.qualityTargets;
   const storageWriteDelayMs = 500;
-  const resetDefaultLabel = "Reset Defaults";
-  const resetArmedLabel = "Confirm Reset";
+  const resetDefaultLabel = "Reset to defaults";
+  const resetArmedLabel = "Confirm reset";
   const featureLabels = {
     youtubeQualityControls: "Quality target",
     youtubeAdControls: "Ad tools",
@@ -55,7 +55,8 @@
         input.min = field === "delayMs" ? "0" : "500";
         input.max = field === "delayMs" ? "30000" : "120000";
         input.step = "100";
-        input.placeholder = field === "delayMs" ? "0" : "Adapter default";
+        input.inputMode = "numeric";
+        input.placeholder = field === "delayMs" ? "0" : "Service default";
         input.id = `timing-${id}-${field}`;
         label.htmlFor = input.id;
         label.textContent = `${name} ${field === "delayMs" ? "delay" : "cooldown"} (ms)`;
@@ -80,7 +81,7 @@
     const api = extensionApis();
     elements.customSites.replaceChildren();
     root.WatchDashSiteAccess.list(api, (sites, error) => {
-      elements.siteAccessStatus.textContent = error || (sites.length ? "Custom sites with access or a saved registration:" : "No custom sites enabled.");
+      elements.siteAccessStatus.textContent = error || (sites.length ? "" : "No custom sites yet. To add one, open a video on that site and choose Enable on this site in the popup.");
       for (const site of sites || []) {
         const row = document.createElement("li");
         const name = document.createElement("span");
@@ -123,7 +124,6 @@
       "disabledOrigins",
       "targetSpeed",
       "targetSpeedRange",
-      "speedChip",
       "speedStep",
       "maxSpeed",
       "qualityTarget",
@@ -151,8 +151,10 @@
     for (const key of ["increaseHotkey", "decreaseHotkey", "resetHotkey"]) {
       elements[key].addEventListener("change", () => {
         const value = elements[key].value.trim();
-        if (value && !settingsTools.parseHotkey(value)) {
-          showSettingsStatus("Use Alt+code:BracketRight or key:], with optional Alt+ then Shift+. Leave blank to disable.", true);
+        const valid = !value || Boolean(settingsTools.parseHotkey(value));
+        elements[key].setAttribute("aria-invalid", String(!valid));
+        if (!valid) {
+          showSettingsStatus("That shortcut was not saved. Write it like Alt+code:BracketRight or Alt+key:], or leave it blank to turn it off.", true, "invalid");
           return;
         }
         updateSettings({ [key]: value });
@@ -161,8 +163,10 @@
     }
     elements.disabledOrigins.addEventListener("change", () => {
       const origins = elements.disabledOrigins.value.split(/\s+/).filter(Boolean);
-      if (origins.length > 20 || origins.some(origin => !settingsTools.validOrigin(origin))) {
-        showSettingsStatus("Enter up to 20 http or https origins, without paths.", true);
+      const valid = origins.length <= 20 && origins.every(origin => settingsTools.validOrigin(origin));
+      elements.disabledOrigins.setAttribute("aria-invalid", String(!valid));
+      if (!valid) {
+        showSettingsStatus("Turned-off sites were not saved. Enter up to 20 origins like https://example.com, with no paths.", true, "invalid");
         return;
       }
       updateSettings({ disabledOrigins: origins });
@@ -249,7 +253,7 @@
 
   function loadSettings() {
     setStorageReady(false);
-    showSettingsStatus("Loading preferences...", false);
+    showSettingsStatus("Loading preferences…", false, "loading");
     const api = extensionApis();
     if (!api) {
       setStorageReady(false);
@@ -388,7 +392,6 @@
     elements.targetSpeedRange.max = settings.maxSpeed;
     elements.targetSpeedRange.step = "0.01";
     elements.targetSpeedRange.value = settings.targetSpeed;
-    elements.speedChip.textContent = `${settings.targetSpeed.toFixed(2)}x`;
     elements.speedStep.value = settings.speedStep.toFixed(2);
     elements.maxSpeed.value = settings.maxSpeed.toFixed(2);
     elements.qualityTarget.value = settingsTools.qualityTargetIndex(
@@ -543,7 +546,7 @@
       showBackupStatus(
         copied
           ? "Settings exported to the box and copied to your clipboard."
-          : "Settings exported below. Copy them somewhere safe.",
+          : "Settings exported to the box. Copying failed, so copy them by hand.",
         false,
       );
     });
@@ -561,7 +564,7 @@
       elements.importExportText.setAttribute("aria-invalid", "true");
       reportError("validation_failed");
       showBackupStatus(
-        error && error.message ? error.message : "Import failed.",
+        error && error.message ? error.message : "Import did not work. Paste a WatchDash settings export and try again.",
         true,
       );
       return;
@@ -589,7 +592,7 @@
     elements.resetDefaultsButton.classList.add("danger");
     elements.cancelReset.hidden = false;
     showBackupStatus(
-      "Reset replaces all preferences with defaults. Confirm reset or cancel when ready.",
+      "Reset replaces all preferences with defaults. Confirm or cancel.",
       false,
     );
   }
@@ -638,12 +641,14 @@
     elements.backupStatus.classList.toggle("error", Boolean(isError));
   }
 
-  function showSettingsStatus(message, isError) {
+  // state "invalid" is a field problem, so it gets the error colour without Retry
+  function showSettingsStatus(message, isError, state) {
     elements.settingsStatus.textContent = message;
+    elements.settingsStatus.dataset.state = state || "";
     elements.settingsStatus.classList.toggle("error", Boolean(isError));
     if (!isError && document.activeElement === elements.retrySettings)
       elements.settingsStatus.focus();
-    elements.retrySettings.hidden = !isError;
+    elements.retrySettings.hidden = !isError || state === "invalid";
   }
 
   function setStorageReady(ready) {
