@@ -5,8 +5,11 @@
   const qualityTargets = settingsTools.qualityTargets;
   const storageWriteDelayMs = 500;
   const statusPollIntervalMs = 1000;
-  const resetDefaultLabel = "Reset Defaults";
-  const resetArmedLabel = "Confirm Reset";
+  // one missed poll is often a navigation or a busy tab, so keep the last
+  // reading on screen and only call it disconnected after a few in a row
+  const staleAfterMissedPolls = 3;
+  const resetDefaultLabel = "Reset to defaults";
+  const resetArmedLabel = "Confirm reset";
 
   let settings = settingsTools.normalize();
   let activeTab = null;
@@ -22,6 +25,9 @@
   let pendingSavedCallback = null;
   let settingsRevision = 0;
   let pendingSettingsRevision = null;
+  let connectionState = null;
+  let missedPolls = 0;
+  let disconnectedTab;
 
   const elements = {};
 
@@ -54,7 +60,6 @@
       "disableSite",
       "platform",
       "speed",
-      "speedBadge",
       "speedNumber",
       "speedStep",
       "qualityTarget",
@@ -212,7 +217,7 @@
 
   function loadSettings() {
     setStorageReady(false);
-    showSettingsStatus("Loading preferences...", false);
+    showSettingsStatus("Loading preferences…", false, "loading");
     const api = extensionApis();
     const loadRevision = settingsRevision;
     if (!api) {
@@ -376,7 +381,6 @@
     elements.speedNumber.max = settings.maxSpeed;
     elements.speedNumber.step = "0.01";
     elements.speedNumber.value = displayedSpeed().toFixed(2);
-    elements.speedBadge.textContent = `${displayedSpeed().toFixed(2)}x`;
     elements.speedStep.value = settings.speedStep.toFixed(2);
     elements.qualityTarget.value = settingsTools.qualityTargetIndex(
       settings.qualityTargetHeight,
@@ -456,7 +460,7 @@
 
     api.tabs.sendMessage(activeTab.id, message, (response) => {
       if (api.runtime.lastError || !response || !response.ok) {
-        renderDisconnected();
+        renderUnreachable();
         if (onFailure) {
           onFailure();
         }
@@ -475,7 +479,6 @@
       settingsTools.isSettingsPayload(response.settings)
     ) {
       settings = settingsTools.normalize(response.settings);
-      renderSettings();
     }
 
     activePlatform = response.status?.platform || null;
@@ -483,7 +486,29 @@
     renderStatus(response.status);
   }
 
+  function renderUnreachable() {
+    if (
+      (connectionState === "connected" || connectionState === "stale") &&
+      missedPolls + 1 < staleAfterMissedPolls
+    ) {
+      missedPolls += 1;
+      connectionState = "stale";
+      document.body.dataset.connected = "stale";
+      announceStatusChange(
+        "Lost contact with the player. Showing the last reading.",
+      );
+      return;
+    }
+    renderDisconnected();
+  }
+
   function renderDisconnected() {
+    // polls repeat every second, so skip rewriting an unchanged empty state
+    if (connectionState === "disconnected" && disconnectedTab === activeTab)
+      return;
+    connectionState = "disconnected";
+    disconnectedTab = activeTab;
+    missedPolls = 0;
     renderQualityGuidance(null);
     activePlaybackSettingsUrl = null;
     document.body.dataset.connected = "false";
@@ -492,10 +517,10 @@
     renderPlaybackSettingsButton(null);
     renderServiceMenus(null);
     renderSiteAccessButton();
-    setDiagValue(elements.rateValue, "--", "unknown");
-    setDiagValue(elements.resolutionValue, "unavailable", "unknown");
-    setDiagValue(elements.framesValue, "unavailable", "unknown");
-    setDiagValue(elements.lastActionValue, "none", "unknown");
+    setDiagValue(elements.rateValue, "–", "unknown");
+    setDiagValue(elements.resolutionValue, "Unavailable", "unknown");
+    setDiagValue(elements.framesValue, "Unavailable", "unknown");
+    setDiagValue(elements.lastActionValue, "None", "unknown");
     announceStatusChange(
       "WatchDash disconnected. Open a supported streaming tab.",
     );
@@ -511,6 +536,8 @@
       ? status.activeSpeed
       : status.targetSpeed;
     activePlaybackSettingsUrl = status.playbackSettingsUrl || null;
+    connectionState = "connected";
+    missedPolls = 0;
     document.body.dataset.connected = "true";
     const actual = Number.isFinite(status.activeSpeed);
     const state = settings.enabled
@@ -518,7 +545,7 @@
         ? ""
         : "Speed control off. "
       : "WatchDash off. ";
-    elements.platform.textContent = `${state}${status.platformLabel} · ${actual ? Number(speed).toFixed(2) + "x" : "No active video"}`;
+    elements.platform.textContent = `${state}${status.platformLabel}, ${actual ? Number(speed).toFixed(2) + "×" : "no video playing"}`;
     setHidden(elements.connectionHelp, true);
     renderPlaybackSettingsButton(status);
     renderServiceMenus(status);
@@ -527,8 +554,8 @@
     setDiagValue(
       elements.rateValue,
       Number.isFinite(status.activeSpeed)
-        ? `${Number(speed).toFixed(2)}x`
-        : "unavailable",
+        ? `${Number(speed).toFixed(2)}×`
+        : "Unavailable",
       Number.isFinite(status.activeSpeed) ? "ok" : "unknown",
     );
 
@@ -539,7 +566,7 @@
     if (status.lastAction) {
       setDiagValue(elements.lastActionValue, String(status.lastAction), "busy");
     } else {
-      setDiagValue(elements.lastActionValue, "none", "unknown");
+      setDiagValue(elements.lastActionValue, "None", "unknown");
     }
 
     announceStatusChange(statusAnnouncementText(status, speed));
@@ -564,7 +591,7 @@
           : `below ${targetText}`;
       setDiagValue(
         elements.resolutionValue,
-        `${status.videoWidth} x ${status.videoHeight} (${suffix})`,
+        `${status.videoWidth} × ${status.videoHeight}, ${suffix}`,
         state,
       );
       return;
@@ -572,7 +599,7 @@
 
     setDiagValue(
       elements.resolutionValue,
-      `unavailable, target ${targetText}`,
+      `Unavailable, target ${targetText}`,
       "unknown",
     );
   }
@@ -582,7 +609,7 @@
     const total = status.totalVideoFrames;
 
     if (!Number.isFinite(dropped) || !Number.isFinite(total)) {
-      setDiagValue(elements.framesValue, "unavailable", "unknown");
+      setDiagValue(elements.framesValue, "Unavailable", "unknown");
       return;
     }
 
@@ -632,12 +659,11 @@
   }
 
   function renderPlaybackSettingsButton(status) {
+    // only services with a settings page get the button, so there is no dead control
     const hasSettingsUrl = Boolean(activePlaybackSettingsUrl);
-    elements.openQuality.disabled = !hasSettingsUrl;
-    elements.openQuality.textContent =
-      hasSettingsUrl && status && status.platformLabel
-        ? `${status.platformLabel} Playback Settings`
-        : "Playback Settings Unavailable";
+    setHidden(elements.openQuality, !hasSettingsUrl);
+    if (hasSettingsUrl && status && status.platformLabel)
+      elements.openQuality.textContent = `Open ${status.platformLabel} playback settings`;
   }
 
   function renderSiteAccessButton() {
@@ -654,7 +680,7 @@
 
     setHidden(elements.enableSite, !canRequest);
     elements.enableSite.disabled = false;
-    elements.enableSite.textContent = "Enable on This Site";
+    elements.enableSite.textContent = "Enable on this site";
   }
 
   function enableSiteAccess() {
@@ -673,7 +699,7 @@
     }
 
     elements.enableSite.disabled = true;
-    elements.siteStatus.textContent = "Requesting access to this site...";
+    elements.siteStatus.textContent = "Asking for access to this site…";
     api.permissions.request({ origins: [pattern] }, (granted) => {
       if (api.runtime.lastError) {
         console.warn(
@@ -681,7 +707,7 @@
           api.runtime.lastError.message,
         );
         elements.siteStatus.textContent =
-          "Could not request access. Try again.";
+          "The browser did not show the access prompt. Reload the tab and try again.";
         reportError("permission_failed");
         renderSiteAccessButton();
         return;
@@ -689,7 +715,7 @@
 
       if (!granted) {
         elements.siteStatus.textContent =
-          "Access was not granted. You can try again when ready.";
+          "Access was not granted, so WatchDash stays off here. Try again when ready.";
         renderSiteAccessButton();
         return;
       }
@@ -839,9 +865,12 @@
     }
 
     elements.youtubeAdState.textContent = status.youtubeAdShowing
-      ? "Ad"
-      : "Ready";
-    elements.youtubeAdSpeedState.textContent = `Ad speed: ${settings.youtubeAdSpeed.toFixed(2)}x`;
+      ? "Ad playing"
+      : "No ad";
+    elements.youtubeAdState.dataset.state = status.youtubeAdShowing
+      ? "warn"
+      : "";
+    elements.youtubeAdSpeedState.textContent = `Ads play at ${Number(settings.youtubeAdSpeed.toFixed(2))}×`;
     elements.youtubeQualityState.textContent = youtubeQualityText(
       status.youtubeQuality,
     );
@@ -849,16 +878,16 @@
 
   function youtubeQualityText(quality) {
     if (!quality) {
-      return "Quality: pending";
+      return "Quality pending";
     }
 
     if (quality.error === "bridge-timeout") {
-      return "Quality: bridge unavailable";
+      return "Quality control unavailable on this page";
     }
 
     const current = quality.currentLevel || "unknown";
     const target = quality.targetLevel || "auto";
-    return `Quality: current ${current}, target ${target}`;
+    return `Quality ${current}, target ${target}`;
   }
 
   function runExport() {
@@ -871,7 +900,7 @@
       showBackupStatus(
         copied
           ? "Settings exported to the box and copied to your clipboard."
-          : "Settings exported below. Copy them somewhere safe.",
+          : "Settings exported to the box. Copying failed, so copy them by hand.",
         false,
       );
     });
@@ -889,7 +918,7 @@
       elements.importExportText.setAttribute("aria-invalid", "true");
       reportError("validation_failed");
       showBackupStatus(
-        error && error.message ? error.message : "Import failed.",
+        error && error.message ? error.message : "Import did not work. Paste a WatchDash settings export and try again.",
         true,
       );
       return;
@@ -918,7 +947,7 @@
     elements.resetDefaultsButton.classList.add("danger");
     elements.cancelReset.hidden = false;
     showBackupStatus(
-      "Reset replaces all preferences with defaults. Confirm reset or cancel when ready.",
+      "Reset replaces all preferences with defaults. Confirm or cancel.",
       false,
     );
   }
@@ -968,8 +997,9 @@
     elements.backupStatus.classList.toggle("error", Boolean(isError));
   }
 
-  function showSettingsStatus(message, isError) {
+  function showSettingsStatus(message, isError, state) {
     elements.settingsStatus.textContent = message;
+    elements.settingsStatus.dataset.state = state || "";
     elements.settingsStatus.classList.toggle("error", Boolean(isError));
     if (!isError && document.activeElement === elements.retrySettings)
       elements.settingsStatus.focus();
@@ -1008,7 +1038,7 @@
 
   function siteFailure() {
     elements.siteStatus.textContent =
-      "Site activation failed. Try again or reload the tab.";
+      "WatchDash could not start on this site. Reload the tab and try again.";
     reportError("permission_failed");
     renderSiteAccessButton();
   }

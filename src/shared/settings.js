@@ -176,7 +176,7 @@
     try {
       parsed = JSON.parse(text);
     } catch (error) {
-      throw new Error("That text is not valid JSON.");
+      throw new Error("That text is not valid JSON. Paste the whole export, from the first { to the last }.");
     }
 
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {

@@ -13,7 +13,7 @@ Manifest V3 browser extension for streaming playback utilities across the major 
 - Platform coverage:
   - Full adapter detection and speed controls on Netflix, Prime Video/Amazon, Disney+, HBO Max/Max, Hulu, Apple TV+, Peacock, Paramount+, YouTube, Crunchyroll, Tubi, The Roku Channel, Pluto TV, and local Jellyfin.
   - Jellyfin is detected by app signals on localhost or 127.0.0.1 `/web/` or `/jellyfin/` routes.
-  - On other sites, use **Enable on This Site** in the popup. Once access is granted, WatchDash controls an HTML5 video there. Its skip buttons remain limited to known platform adapters. Remote Jellyfin pages use their adapter when the app shell is detected.
+  - On other sites, use **Enable on this site** in the popup. Once access is granted, WatchDash controls an HTML5 video there. Its skip buttons remain limited to known platform adapters. Remote Jellyfin pages use their adapter when the app shell is detected.
 - Platform-specific popup controls:
   - YouTube exposes quality, ad skip, and ad speed controls.
   - Other services only show the automation toggles their adapter can use.
@@ -74,7 +74,7 @@ Manifest permissions are limited to:
 - `activeTab` and `scripting`, so the popup can activate controls for the current tab when supported.
 - `storage`, so presets, automation toggles, and quality targets can persist in browser extension sync storage.
 - Listed streaming host permissions, so content scripts can run only on supported player sites by default.
-- Optional `http://*/*` and `https://*/*` host access, requested for the current site only when you choose **Enable on This Site**.
+- Optional `http://*/*` and `https://*/*` host access, requested for the current site only when you choose **Enable on this site**.
 
 Custom site access can be reviewed and removed in Settings. Removal unregisters future injections and revokes the optional origin permission. Reload existing tabs to stop already injected scripts. Built-in streaming access remains managed by the browser.
 
