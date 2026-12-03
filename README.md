@@ -41,12 +41,7 @@ Manifest V3 browser extension for streaming playback utilities across the major 
 
 ## Platform Priority
 
-The first broad platform wave follows current U.S. popularity signals:
-
-- JustWatch Q1 2026 U.S. SVOD engagement: Netflix, Prime Video, Disney+, Apple TV+, HBO Max, and Hulu are the leading cluster. Source: https://www.contentgrip.com/streaming-market-share-q1-2026/
-- JustWatch 2025 U.S. engagement confirms the same major SVOD set, with Peacock and Paramount+ in the next tier. Source: https://www.justwatch.com/us/press/netflix-paramount-warner-bros
-- Nielsen's Gauge treats YouTube as a top TV viewing distributor and tracks major free/ad-supported services, so YouTube, Tubi, The Roku Channel, and Pluto TV are included even though they are not classic SVOD services. Source: https://www.nielsen.com/data-center/the-gauge/
-- Local Jellyfin is included because it is a practical self-hosted target even though it does not appear in paid market-share rankings. Arbitrary self-hosted domains should use explicit per-site activation before automation is enabled.
+The first platform wave follows U.S. streaming engagement and TV viewing data, plus local Jellyfin as a self-hosted target. The sources and reasoning are in [docs/research.md](docs/research.md#market-notes).
 
 ## Load Unpacked
 
@@ -57,11 +52,11 @@ The first broad platform wave follows current U.S. popularity signals:
 
 ## Validate
 
-```powershell
+```sh
 npm run check
 ```
 
-No build step is required. The files in this directory are the extension.
+This runs manifest validation, then the unit, telemetry and UI storage-recovery suites. CI runs the same command on pushes and pull requests to `main`. No build step is required. The files in this directory are the extension.
 
 ## Privacy and Permissions
 
@@ -86,27 +81,26 @@ See [docs/research.md](docs/research.md) for market notes, licensing notes, and 
 
 ## Code Shape
 
+- `manifest.json` owns the ordered content-script bundle. Optional-site activation reuses that same bundle.
 - `src/shared/defaults.js` owns default setting values.
-- `src/shared/settings.js` owns setting normalization, numeric clamping, and quality target formatting.
+- `src/shared/settings.js` owns setting normalisation, migration, numeric clamping, hotkey matching and quality target formatting.
+- `src/shared/quality.js` builds the local browser, codec and Encrypted Media API guidance for the quality panel.
+- `src/shared/site-access.js` lists and removes custom site grants and their script registrations.
+- `src/shared/telemetry.js` and `src/shared/telemetry-config.js` hold the default-disabled anonymous counts client and its owner configuration.
+- `src/shared/ui.css` holds the colour, type and spacing tokens and shared controls for the popup and Settings.
 - `src/content/adapter-common.js` owns shared action factories and selectors.
 - `src/content/adapter-detection.js` owns app and path detection.
-- `src/content/platforms.js` is the platform data registry, including selector extensions and capabilities.
+- `src/content/adapters/` holds per-platform action selectors: `netflix.js`, `streaming.js` for Prime Video, Disney+ and Apple TV+, `youtube.js` and `jellyfin.js`. The remaining services use the common actions from `adapter-common.js`.
+- `src/content/platforms.js` is the platform registry that combines hosts, detectors, adapter actions and capabilities.
 - `src/content/media.js` owns active video selection and playback-quality reads.
-- `src/content/automation.js` owns action target lookup, visibility checks, and click dispatch.
-- `src/content/watch-dash.js` owns the generic runtime loop: platform detection, speed policy, automation orchestration, status, and hotkeys.
-- `src/content/youtube-controller.js` owns YouTube-specific content-script behavior such as ad detection and quality bridge messaging.
+- `src/content/automation.js` owns action target lookup, visibility checks and click dispatch.
+- `src/content/watch-dash.js` owns the generic runtime loop: platform detection, speed policy, automation orchestration, status and hotkeys.
+- `src/content/youtube-controller.js` owns YouTube-specific content-script behaviour such as ad detection and quality bridge messaging.
 - `src/content/youtube-bridge.js` runs in the page context so it can call YouTube's player quality APIs.
-- `manifest.json` owns the ordered content-script bundle; optional-site activation reuses that same bundle.
+- `src/popup/` is the toolbar popup, including **Enable on this site**. `src/options/` is the Settings page.
+- `src/background/service-worker.js` migrates stored settings on install or update and forwards extension commands to the active tab.
+- `scripts/` holds the manifest validator and the test suites run by `npm run check`.
 
 ## Idea Credits
 
-This starts as a clean-room MIT extension, but the product shape is informed by existing tools:
-
-- Multi Skipper: broad multi-platform skip coverage.
-- Netflix higher quality: quality-forcing niche and Netflix playback constraints.
-- Netflix Speeder: simple speed-first control model.
-- NflxIntroSkip: focused MutationObserver skip-intro approach.
-- Video Speed Controller: generic HTML5 video speed control and presets.
-- Streaming enhanced: broad streaming utility backlog.
-- Intro Skipper: privacy-first, zero-configuration positioning.
-- Netflix Force 4K: browser capability and DRM reality checks.
+This is a clean-room MIT extension, but the product shape is informed by existing tools such as Multi Skipper, Video Speed Controller and NflxIntroSkip. The full list, with licence notes, is in [docs/research.md](docs/research.md#idea-credits).
