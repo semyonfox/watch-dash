@@ -641,7 +641,6 @@
     elements.backupStatus.classList.toggle("error", Boolean(isError));
   }
 
-  // state "invalid" is a field problem, so it gets the error colour without Retry
   function showSettingsStatus(message, isError, state) {
     elements.settingsStatus.textContent = message;
     elements.settingsStatus.dataset.state = state || "";

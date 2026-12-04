@@ -35,8 +35,7 @@ chrome.commands.onCommand.addListener((command) => {
       type: "watch-dash:command",
       command
     }, () => {
-      // Most tabs do not have the content script. Reading lastError suppresses
-      // expected "receiving end does not exist" noise for global commands.
+      // read lastError to suppress the expected warning on tabs without a content script
       if (chrome.runtime.lastError) {
         return;
       }

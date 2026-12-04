@@ -696,8 +696,6 @@ function testYouTubeBridgeRegistrationHandshakeAndOriginGuard() {
   assert.strictEqual(context.window, pageWindow);
   assert.strictEqual(listeners.length, 1);
 
-  // manifest registration is idempotent; a duplicate or legacy run of the
-  // same file must not stack a second listener
   const bridgeSource = fs.readFileSync(
     path.join(root, "src/content/youtube-bridge.js"),
     "utf8",
@@ -705,7 +703,6 @@ function testYouTubeBridgeRegistrationHandshakeAndOriginGuard() {
   vm.runInContext(bridgeSource, context);
   assert.strictEqual(listeners.length, 1);
 
-  // installation announces an unpaired bridge without claiming a nonce
   assert.strictEqual(responses.length, 1);
   assert.strictEqual(responses[0].targetOrigin, "https://www.youtube.com");
   assert.strictEqual(responses[0].payload.command, "ready");
@@ -961,7 +958,6 @@ function testYouTubeAdOverlayDetectionAndJumpFallback() {
 
   assert.strictEqual(controller.isAdShowing(platform), false);
 
-  // a lingering preview card during content playback must not flip ad state
   adSignal = "preview";
   assert.strictEqual(controller.isAdShowing(platform), false);
 
@@ -1067,7 +1063,6 @@ function testYouTubeBridgeQueueWaitsForHandshakeAndFailsClosed() {
   const live = makeYouTubeControllerHarness();
   live.controller.applyQualityTarget(platform, settings);
 
-  // manifest registration replaced script-tag injection entirely
   assert.strictEqual(live.createElementCalls, 0);
 
   // the handshake probe carries a closure-scoped session nonce
@@ -1076,7 +1071,6 @@ function testYouTubeBridgeQueueWaitsForHandshakeAndFailsClosed() {
   assert.strictEqual(live.outbound[0].payload.command, "hello");
   assert.strictEqual(typeof live.outbound[0].payload.nonce, "string");
 
-  // queued commands stay timer-free until the bridge confirms readiness
   assert.strictEqual(live.timeouts.length, 1);
   assert.strictEqual(live.timeouts[0].delay, 5000);
   assert.strictEqual(live.controller.getQualityStatus(platform), null);
@@ -1093,7 +1087,6 @@ function testYouTubeBridgeQueueWaitsForHandshakeAndFailsClosed() {
 
   assert.strictEqual(live.timeouts[0].cleared, true);
 
-  // readiness flushes the queue and only then arms the request timeout
   assert.strictEqual(live.outbound.length, 2);
   assert.strictEqual(live.outbound[1].payload.command, "set-quality");
   assert.strictEqual(
@@ -1124,7 +1117,6 @@ function testYouTubeBridgeQueueWaitsForHandshakeAndFailsClosed() {
   assert.strictEqual(failedStatus.command, "set-quality");
   assert.strictEqual(failedStatus.error, "bridge-unavailable");
 
-  // later work is rejected up front instead of probing forever
   dead.controller.applyQualityTarget(platform, {
     ...settings,
     qualityTargetHeight: 1080,
@@ -1228,7 +1220,6 @@ function testValidatorLoopbackExemptionCoversIpv6LoopbackOnly() {
     );
   }
 
-  // every current acceptance and rejection case stays as-is
   assert.strictEqual(normalizeHost(""), "");
   assert.strictEqual(normalizeHost("localhost"), "");
   assert.strictEqual(normalizeHost("127.0.0.1"), "");
@@ -1490,7 +1481,6 @@ function testNormalizeWithoutInputReturnsAllDefaults() {
 function testSpeedClampBoundaries() {
   const tools = loadSettingsTools().WatchDashSettings;
 
-  // hard limits are 0.25x to 16x
   assert.strictEqual(tools.normalize({ minSpeed: 0 }).minSpeed, 0.25);
   assert.strictEqual(tools.normalize({ minSpeed: -4 }).minSpeed, 0.25);
   assert.strictEqual(tools.normalize({ minSpeed: 0.25 }).minSpeed, 0.25);
@@ -1500,7 +1490,6 @@ function testSpeedClampBoundaries() {
   assert.strictEqual(tools.normalize({ maxSpeed: 16 }).maxSpeed, 16);
   assert.strictEqual(tools.normalize({ maxSpeed: 9999 }).maxSpeed, 16);
 
-  // target speed follows the effective bounds
   assert.strictEqual(tools.normalize({ targetSpeed: 99 }).targetSpeed, 16);
   assert.strictEqual(tools.normalize({ targetSpeed: 0 }).targetSpeed, 0.25);
   assert.strictEqual(tools.normalize({ targetSpeed: 16 }).targetSpeed, 16);
@@ -1513,7 +1502,6 @@ function testSpeedClampBoundaries() {
     0.5,
   );
 
-  // values round to two decimals before clamping
   assert.strictEqual(tools.normalize({ targetSpeed: 1.234 }).targetSpeed, 1.23);
   assert.strictEqual(tools.normalize({ targetSpeed: 1.236 }).targetSpeed, 1.24);
   assert.strictEqual(tools.normalize({ minSpeed: 0.249 }).minSpeed, 0.25);
@@ -1524,12 +1512,10 @@ function testNonNumericSpeedsFallBackToDefaults() {
 
   assert.strictEqual(tools.normalize({ targetSpeed: "abc" }).targetSpeed, 1);
   assert.strictEqual(tools.normalize({ targetSpeed: NaN }).targetSpeed, 1);
-  // Infinity fails the finite check instead of clamping to the max
   assert.strictEqual(tools.normalize({ targetSpeed: Infinity }).targetSpeed, 1);
   assert.strictEqual(tools.normalize({ minSpeed: undefined }).minSpeed, 0.25);
   assert.strictEqual(tools.normalize({ maxSpeed: "nope" }).maxSpeed, 16);
 
-  // numeric strings are accepted
   assert.strictEqual(tools.normalize({ targetSpeed: "2" }).targetSpeed, 2);
   assert.strictEqual(tools.normalize({ minSpeed: "0.5" }).minSpeed, 0.5);
 }
@@ -1623,7 +1609,6 @@ function testQualityTargetSnappingAndFormatting() {
   assert.strictEqual(tools.clampQualityTarget(1500), 1440);
   assert.strictEqual(tools.clampQualityTarget(300), 480);
   assert.strictEqual(tools.clampQualityTarget(9999), 2160);
-  // equidistant targets keep the lower rung
   assert.strictEqual(tools.clampQualityTarget(600), 480);
   assert.strictEqual(tools.clampQualityTarget("abc"), 1080);
 
@@ -1639,7 +1624,6 @@ function testQualityTargetSnappingAndFormatting() {
   assert.strictEqual(tools.qualityTargetIndex("abc"), 2);
 
   const normalized = tools.normalize({ qualityTargetHeight: 900 });
-  // 900 sits between 720 and 1080; ties keep the lower rung
   assert.strictEqual(normalized.qualityTargetHeight, 720);
 }
 
@@ -1854,7 +1838,6 @@ function testPrimeVideoDetectorHostNormalization() {
     (platform) => platform.id === "prime-video",
   );
 
-  // hosts and paths are lowercased before matching
   assert.strictEqual(
     primeVideo.detect({ host: "www.amazon.com", path: "/GP/VIDEO/" }),
     true,
@@ -1867,7 +1850,6 @@ function testPrimeVideoDetectorHostNormalization() {
     primeVideo.detect({ host: "smile.amazon.de", path: "/AmazonVideo/" }),
     false,
   );
-  // the amazon.* prefix rule is not suffix-anchored today
   assert.strictEqual(
     primeVideo.detect({ host: "amazon.com.evil.test", path: "/gp/video/" }),
     true,
@@ -1955,7 +1937,6 @@ function testPlatformRegistryIntegrity() {
         assert.strictEqual(typeof text, "string");
       }
 
-      // only netflix and youtube tune end-of-video thresholds today
       if (
         action.type === "nextEpisode" &&
         action.minProgressBeforeEnded !== undefined
@@ -2145,7 +2126,6 @@ function testVisibilityHeuristicsMatrix() {
     );
   }
 
-  // opacity just above the cutoff stays clickable
   assert.strictEqual(
     loadAutomationForVisibility({}, () => ({
       visibility: "visible",

@@ -45,7 +45,6 @@ h1 {
   max-width: 68ch;
 }
 
-/* fields */
 .speed-row {
   display: grid;
   grid-template-columns: 8rem minmax(0, 1fr);
@@ -96,7 +95,6 @@ code {
   font-size: var(--text-sm);
 }
 
-/* supported services: a plain list, not a wall of pills */
 .platform-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
@@ -172,7 +170,6 @@ code {
   content: ")";
 }
 
-/* custom sites */
 .site-list {
   display: grid;
   margin: 0;

@@ -68,7 +68,6 @@ body[data-connected="stale"] .dot {
   font-weight: 650;
 }
 
-/* speed */
 .speed-readout {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) 48px;
@@ -172,7 +171,6 @@ body[data-connected="stale"] .dot {
   margin: 0 -10px;
 }
 
-/* status */
 .diag-list {
   margin: 0;
 }

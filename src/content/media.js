@@ -58,7 +58,6 @@
       score += endedScoreBonus;
     }
 
-    // detached elements are leftovers from dom churn, never the active player
     if (video.isConnected === false) {
       score -= detachedScorePenalty;
     }

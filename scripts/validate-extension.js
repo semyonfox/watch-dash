@@ -14,8 +14,7 @@ if (require.main === module) {
 
 module.exports = { extractManifestHost, normalizeHost, platformRegistryScripts };
 
-// the platform registry is the manifest's adapter-common.js..platforms.js run,
-// so a new adapter is declared once in the manifest and everything else reads it
+// ADR-0001
 function platformRegistryScripts() {
   const [primary] = manifest.content_scripts || [];
   const js = (primary && primary.js) || [];
@@ -210,8 +209,7 @@ function assertContentScriptBundles() {
     }
   }
 
-  // bundles share one global scope, so registration order must respect
-  // dependencies. pairs stay enforceable only while both files are declared.
+  // ADR-0001
   const loadOrder = bundles.flatMap((bundle) => bundle.js || []);
   const requiredOrderPairs = [
     ["src/shared/defaults.js", "src/shared/settings.js"],
@@ -243,8 +241,6 @@ function assertContentScriptBundles() {
 }
 
 function assertMatchPatternSyntax(patterns, field) {
-  // <scheme>://<host>/<path> where host may be "*", "*.<domain>" or a plain
-  // host; file keeps an optional host but the path part is mandatory.
   const patternRegex =
     /^(\*|https?|file|ws|wss):\/\/(\*|\*(?:\.[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)|\[?[0-9A-Fa-f:.]+\]?|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)(\/.*)$/;
 
@@ -643,8 +639,6 @@ function assertReadmeMapsSources() {
   const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
   const codeShape = readme.split(/^## Code Shape$/m)[1] || "";
 
-  // a file counts as mapped when the Code Shape section names its path or its
-  // directory as a code span, e.g. `src/popup/` covers every popup file
   for (const file of listJavaScriptFiles(path.join(root, "src"))) {
     const relative = file.split(path.sep).join("/");
     const directory = `${path.posix.dirname(relative)}/`;
