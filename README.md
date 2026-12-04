@@ -96,6 +96,8 @@ See [docs/research.md](docs/research.md) for market notes, licensing notes, and 
 - `src/content/platforms.js` is the platform registry that combines hosts, detectors, adapter actions and capabilities.
 - `src/content/media.js` owns active video selection and playback-quality reads.
 - `src/content/automation.js` owns action target lookup, visibility checks and click dispatch.
+- `src/content/playback-mode.js` is the playback mode table. It decides when a YouTube ad may run at ad speed, and when that speed has to be put back.
+- `src/content/speed-toast.js` holds the on-page speed toast stylesheet.
 - `src/content/watch-dash.js` owns the generic runtime loop: platform detection, speed policy, automation orchestration, status and hotkeys.
 - `src/content/youtube-controller.js` owns YouTube-specific content-script behaviour such as ad detection and quality bridge messaging.
 - `src/content/youtube-bridge.js` runs in the page context so it can call YouTube's player quality APIs.

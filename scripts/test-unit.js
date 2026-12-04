@@ -4,6 +4,12 @@ const path = require("path");
 const vm = require("vm");
 
 const root = path.resolve(__dirname, "..");
+const contentRuntimeScripts = [
+  "src/shared/defaults.js",
+  "src/shared/settings.js",
+  "src/content/playback-mode.js",
+  "src/content/watch-dash.js",
+];
 const REGISTRY_SCRIPTS = require("./validate-extension").platformRegistryScripts();
 
 function loadScripts(files, extras) {
@@ -338,11 +344,7 @@ function testContentInitializationPreservesVideoPreload(disabled = false) {
   let observed = false;
 
   loadScripts(
-    [
-      "src/shared/defaults.js",
-      "src/shared/settings.js",
-      "src/content/watch-dash.js",
-    ],
+    contentRuntimeScripts,
     {
       location: {
         hostname: "example.test",
@@ -462,11 +464,7 @@ function testContentSchedulerCoalescesMutationsAndScopesObserver() {
   const documentRoot = { appendChild() {} };
 
   loadScripts(
-    [
-      "src/shared/defaults.js",
-      "src/shared/settings.js",
-      "src/content/watch-dash.js",
-    ],
+    contentRuntimeScripts,
     {
       location: {
         hostname: "example.test",
@@ -565,11 +563,7 @@ function testOptionalSiteDetectionOnlyOnUnregisteredHosts() {
       },
     };
     const context = loadScripts(
-      [
-        "src/shared/defaults.js",
-        "src/shared/settings.js",
-        "src/content/watch-dash.js",
-      ],
+      contentRuntimeScripts,
       {
         location: {
           hostname: host,

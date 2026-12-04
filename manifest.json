@@ -129,6 +129,8 @@
         "src/content/media.js",
         "src/content/automation.js",
         "src/content/youtube-controller.js",
+        "src/content/playback-mode.js",
+        "src/content/speed-toast.js",
         "src/content/watch-dash.js"
       ],
       "run_at": "document_idle"

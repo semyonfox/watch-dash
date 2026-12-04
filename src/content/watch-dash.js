@@ -227,21 +227,32 @@
   }
 
   function applySpeed() {
-    if (!storageReady || siteDisabled()) return;
-    // unwind ad speed before any guard so disabling mid-ad never sticks at 16x
-    if (adSpeedWasActive && !shouldUseYouTubeAdSpeed()) {
-      restoreAdPlaybackRates(media.listVideos(), settings.enabled);
-      adSpeedWasActive = false;
-      adSpeedRestoreRates = new WeakMap();
-    }
+    const siteOff = siteDisabled();
+    const step = root.WatchDashPlaybackMode.decide({
+      storageReady,
+      siteDisabled: siteOff,
+      enabled: Boolean(settings.enabled),
+      hasPlatform: Boolean(currentPlatform),
+      adShowing: Boolean(
+        storageReady &&
+          !siteOff &&
+          settings.enabled &&
+          currentPlatform &&
+          shouldUseYouTubeAdSpeed(),
+      ),
+      wasAd: adSpeedWasActive,
+    });
 
-    if (!settings.enabled || !currentPlatform) {
+    if (step.effect === "restore") {
+      adSpeedWasActive = false;
+      restoreAdPlaybackRates(media.listVideos(), step.enforceSpeed === true);
+      adSpeedRestoreRates = new WeakMap();
       return;
     }
 
+    if (step.effect === "stop") return;
     const videos = media.listVideos();
-
-    if (shouldUseYouTubeAdSpeed()) {
+    if (step.effect === "boost") {
       captureAdSpeedRestoreRates(videos);
       applyPlaybackRate(videos, clampedAdSpeed(), true);
       adSpeedWasActive = true;
@@ -849,7 +860,11 @@
     const hidden = isTabHidden();
 
     currentPlatform = detectPlatform();
-    if (!storageReady || siteDisabled()) { actionDelays?.clear(); return; }
+    if (!storageReady || siteDisabled()) {
+      actionDelays?.clear();
+      if (adSpeedWasActive) applySpeed();
+      return;
+    }
     activeVideo = media.findActiveVideo();
     refreshObserver(activeVideo);
     applySpeed();
@@ -1112,62 +1127,13 @@
   }
 
   function injectSpeedToastStyles() {
-    if (document.getElementById("watch-dash-speed-toast-style")) {
-      return;
-    }
+    const css = root.WatchDashSpeedToast && root.WatchDashSpeedToast.css;
+    if (!css || document.getElementById("watch-dash-speed-toast-style")) return;
 
     const style = document.createElement("style");
     style.id = "watch-dash-speed-toast-style";
-    style.textContent = `
-      .watch-dash-speed-toast {
-        position: fixed;
-        left: 50%;
-        top: 12vh;
-        z-index: 2147483647;
-        display: grid;
-        grid-template-columns: minmax(0, auto);
-        align-items: center;
-        min-width: 104px;
-        padding: 9px 16px 10px;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 12px;
-        background: rgba(18, 21, 26, 0.94);
-        color: #e8ebef;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);
-        font: 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-        pointer-events: none;
-        opacity: 0;
-        transform: translate(-50%, -6px) scale(0.97);
-        transition: opacity 120ms cubic-bezier(0.215, 0.61, 0.355, 1), transform 120ms cubic-bezier(0.215, 0.61, 0.355, 1);
-      }
-
-      .watch-dash-speed-toast--visible {
-        opacity: 1;
-        transform: translate(-50%, 0) scale(1);
-        transition-duration: 150ms;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .watch-dash-speed-toast {
-          transition: none;
-        }
-      }
-
-      .watch-dash-speed-toast__label {
-        color: #a9b1bb;
-        font-size: 12px;
-        font-weight: 500;
-      }
-
-      .watch-dash-speed-toast__value {
-        margin-top: 1px;
-        color: #f4f8ff;
-        font-size: 26px;
-        font-weight: 700;
-        font-variant-numeric: tabular-nums;
-      }
-
-    `;
+    style.textContent = css;
     document.documentElement.appendChild(style);
   }
+
 })(globalThis);

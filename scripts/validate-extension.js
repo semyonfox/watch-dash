@@ -221,7 +221,9 @@ function assertContentScriptBundles() {
     ["src/content/platforms.js", "src/content/media.js"],
     ["src/content/media.js", "src/content/automation.js"],
     ["src/content/automation.js", "src/content/youtube-controller.js"],
-    ["src/content/youtube-controller.js", "src/content/watch-dash.js"],
+    ["src/content/youtube-controller.js", "src/content/playback-mode.js"],
+    ["src/content/playback-mode.js", "src/content/speed-toast.js"],
+    ["src/content/speed-toast.js", "src/content/watch-dash.js"],
   ];
 
   for (const [before, after] of requiredOrderPairs) {
