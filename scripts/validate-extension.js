@@ -12,7 +12,24 @@ if (require.main === module) {
   runValidation();
 }
 
-module.exports = { extractManifestHost, normalizeHost };
+module.exports = { extractManifestHost, normalizeHost, platformRegistryScripts };
+
+// the platform registry is the manifest's adapter-common.js..platforms.js run,
+// so a new adapter is declared once in the manifest and everything else reads it
+function platformRegistryScripts() {
+  const [primary] = manifest.content_scripts || [];
+  const js = (primary && primary.js) || [];
+  const start = js.indexOf("src/content/adapter-common.js");
+  const end = js.indexOf("src/content/platforms.js");
+
+  if (start === -1 || end < start) {
+    throw new Error(
+      "manifest content_scripts[0].js must list src/content/adapter-common.js before src/content/platforms.js.",
+    );
+  }
+
+  return js.slice(start, end + 1);
+}
 
 function runValidation() {
   if (manifest.action && manifest.action.default_popup) {
@@ -97,6 +114,10 @@ function runValidation() {
   assertSettingsNormalization();
   assertPopupSettingsBindings();
   assertSourceSyntax();
+  assertAdaptersRegistered();
+  assertOptionsLoadsRegistry();
+  assertReadmeMapsSources();
+  assertNoDependencies();
 
   if (missing.length > 0 || errors.length > 0) {
     console.error("Missing extension files:");
@@ -364,8 +385,8 @@ function loadPlatformRegistryHosts() {
   };
   context.globalThis = context;
 
-  for (const file of ["adapter-common.js", "adapter-detection.js", "adapters/netflix.js", "adapters/streaming.js", "adapters/youtube.js", "adapters/jellyfin.js", "platforms.js"]) {
-    vm.runInNewContext(fs.readFileSync(path.join(root, "src/content", file), "utf8"), context, { filename: file });
+  for (const file of platformRegistryScripts()) {
+    vm.runInNewContext(fs.readFileSync(path.join(root, file), "utf8"), context, { filename: file });
   }
 
   return new Set(
@@ -584,4 +605,67 @@ function listJavaScriptFiles(directory) {
   }
 
   return files;
+}
+
+function assertAdaptersRegistered() {
+  const registry = platformRegistryScripts();
+
+  for (const file of listJavaScriptFiles(path.join(root, "src/content/adapters"))) {
+    if (!registry.includes(file)) {
+      errors.push(
+        `${file} is not in the manifest's adapter-common.js..platforms.js run, so it never loads.`,
+      );
+    }
+  }
+}
+
+function assertOptionsLoadsRegistry() {
+  const optionsPath = "src/options/options.html";
+  const html = fs.readFileSync(path.join(root, optionsPath), "utf8");
+  const loaded = Array.from(
+    html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g),
+    (match) => path.posix.join("src/options", match[1]),
+  );
+  const registry = platformRegistryScripts();
+  const start = loaded.indexOf(registry[0]);
+  const run = loaded.slice(start, start + registry.length);
+
+  if (start === -1 || run.join() !== registry.join()) {
+    errors.push(
+      `${optionsPath} must load the platform registry scripts in manifest order: ${JSON.stringify(registry)}, got ${JSON.stringify(loaded)}.`,
+    );
+  }
+}
+
+function assertReadmeMapsSources() {
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  const codeShape = readme.split(/^## Code Shape$/m)[1] || "";
+
+  // a file counts as mapped when the Code Shape section names its path or its
+  // directory as a code span, e.g. `src/popup/` covers every popup file
+  for (const file of listJavaScriptFiles(path.join(root, "src"))) {
+    const relative = file.split(path.sep).join("/");
+    const directory = `${path.posix.dirname(relative)}/`;
+
+    if (
+      !codeShape.includes(`\`${relative}\``) &&
+      !codeShape.includes(`\`${directory}\``)
+    ) {
+      errors.push(
+        `README Code Shape does not mention ${relative} or ${directory}. Describe the module there.`,
+      );
+    }
+  }
+}
+
+function assertNoDependencies() {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+
+  for (const field of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+    if (pkg[field] && Object.keys(pkg[field]).length > 0) {
+      errors.push(
+        `package.json declares ${field}. The repo ships as plain files with no install or build step.`,
+      );
+    }
+  }
 }
