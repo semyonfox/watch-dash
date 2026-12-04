@@ -56,7 +56,9 @@ The first platform wave follows U.S. streaming engagement and TV viewing data, p
 npm run check
 ```
 
-This runs manifest validation, then the unit, telemetry and UI storage-recovery suites. CI runs the same command on pushes and pull requests to `main`. No build step is required. The files in this directory are the extension.
+This runs manifest validation, the file size check, then the unit, telemetry and UI storage-recovery suites. CI runs the same command on pushes and pull requests to `main`. No build step is required. The files in this directory are the extension.
+
+Run `npm install` once after cloning. It installs nothing but points Git at `.githooks/`, whose pre-commit hook blocks staged files over 5,000 tokens (bytes / 4). Lockfiles, binaries, generated and vendored files are skipped. Files that were already over the limit are listed in `scripts/token-size-baseline.json` and may only shrink. After shrinking one, run `node scripts/check-token-size.js --shrink` and commit the baseline.
 
 ## Privacy and Permissions
 
@@ -99,7 +101,7 @@ See [docs/research.md](docs/research.md) for market notes, licensing notes, and 
 - `src/content/youtube-bridge.js` runs in the page context so it can call YouTube's player quality APIs.
 - `src/popup/` is the toolbar popup, including **Enable on this site**. `src/options/` is the Settings page.
 - `src/background/service-worker.js` migrates stored settings on install or update and forwards extension commands to the active tab.
-- `scripts/` holds the manifest validator and the test suites run by `npm run check`.
+- `scripts/` holds the manifest validator, the file size check behind the pre-commit hook and the test suites run by `npm run check`.
 
 ## Idea Credits
 

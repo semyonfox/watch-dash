@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node scripts/check-token-size.js
