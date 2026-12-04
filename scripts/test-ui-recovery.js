@@ -289,3 +289,124 @@ for (const surface of ["popup", "options"]) {
 }
 
 console.log("UI storage recovery OK");
+
+// The ad-speed case sits here because scripts/test-unit.js is already at its size ceiling.
+function loadContentScripts(files, extras) {
+  const context = Object.assign({ console, URL, setTimeout, clearTimeout }, extras || {});
+  context.globalThis = context;
+  context.window = context.window || context;
+  vm.createContext(context);
+  for (const file of files) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), context, { filename: file });
+  }
+  return context;
+}
+
+function testAdPlaybackLeavesBoostOnSiteOff() {
+  const mode = loadContentScripts(["src/content/playback-mode.js"]).WatchDashPlaybackMode;
+  assert.throws(
+    () => mode.transition("ad", "site-off", "ad"),
+    /illegal playback transition: ad \+ site-off -> ad/,
+  );
+  assert.throws(
+    () => mode.transition("ad", "extension-off", "ad"),
+    /illegal playback transition: ad \+ extension-off -> ad/,
+  );
+  const restored = mode.transition("ad", "site-off");
+  assert.strictEqual(restored.state, "content");
+  assert.strictEqual(restored.effect, "restore");
+  assert.strictEqual(restored.enforceSpeed, false);
+  assert.strictEqual(
+    mode.eventFor({
+      storageReady: true,
+      siteDisabled: true,
+      enabled: true,
+      hasPlatform: true,
+      adShowing: true,
+      wasAd: true,
+    }),
+    "site-off",
+  );
+
+  let onChanged;
+  const video = {
+    playbackRate: 1,
+    defaultPlaybackRate: 1,
+    paused: false,
+    duration: 30,
+    currentTime: 2,
+  };
+  function element() {
+    return {
+      dataset: {},
+      classList: { add() {}, remove() {} },
+      setAttribute() {},
+      append() {},
+      querySelector() { return { textContent: "" }; },
+    };
+  }
+  loadContentScripts(
+    [
+      "src/shared/defaults.js",
+      "src/shared/settings.js",
+      "src/content/playback-mode.js",
+      "src/content/speed-toast.js",
+      "src/content/watch-dash.js",
+    ],
+    {
+      location: {
+        hostname: "www.youtube.com",
+        origin: "https://www.youtube.com",
+        pathname: "/watch",
+        href: "https://www.youtube.com/watch?v=ad",
+      },
+      chrome: {
+        runtime: { lastError: null, onMessage: { addListener() {} } },
+        storage: {
+          sync: {
+            get(keys, callback) { callback({ watchDashSettings: { settings: {} } }); },
+            set() {},
+          },
+          onChanged: { addListener(listener) { onChanged = listener; } },
+        },
+      },
+      document: {
+        addEventListener() {},
+        getElementById() { return null; },
+        createElement: element,
+        documentElement: { appendChild() {} },
+        visibilityState: "visible",
+      },
+      window: {
+        addEventListener() {},
+        setTimeout() { return 1; },
+        clearTimeout() {},
+        setInterval() {},
+      },
+      MutationObserver: class { observe() {} disconnect() {} },
+      WatchDashMedia: {
+        findActiveVideo() { return video; },
+        listVideos() { return [video]; },
+      },
+      WatchDashAutomation: {},
+      WatchDashPlatforms: [{ id: "youtube", label: "YouTube", hostPatterns: ["youtube.com"] }],
+      WatchDashYouTubeController: {
+        isAdShowing() { return true; },
+        applyQualityTarget() {},
+      },
+    },
+  );
+
+  assert.strictEqual(video.playbackRate, 16);
+  function store(settings) {
+    onChanged({ watchDashSettings: { newValue: { settings } } }, "sync");
+  }
+  store({ disabledOrigins: ["https://www.youtube.com"] });
+  assert.strictEqual(video.playbackRate, 1);
+  store({});
+  assert.strictEqual(video.playbackRate, 16);
+  store({ enabled: false });
+  assert.strictEqual(video.playbackRate, 1);
+}
+
+testAdPlaybackLeavesBoostOnSiteOff();

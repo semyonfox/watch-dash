@@ -1,6 +1,6 @@
 {
-  "scripts/test-unit.js": 73595,
-  "src/content/watch-dash.js": 30824,
+  "scripts/test-unit.js": 73488,
+  "src/content/watch-dash.js": 29799,
   "src/options/options.js": 22481,
   "src/popup/popup.js": 32285
 }
