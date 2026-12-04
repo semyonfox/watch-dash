@@ -1,0 +1,20 @@
+{
+  "scripts/check-token-size.js": 1,
+  "scripts/test-telemetry.js": 1,
+  "scripts/test-unit.js": 15,
+  "scripts/validate-extension.js": 3,
+  "src/background/service-worker.js": 1,
+  "src/content/adapter-detection.js": 2,
+  "src/content/automation.js": 3,
+  "src/content/media.js": 3,
+  "src/content/playback-mode.js": 1,
+  "src/content/watch-dash.js": 10,
+  "src/content/youtube-bridge.js": 8,
+  "src/content/youtube-controller.js": 8,
+  "src/popup/popup.css": 1,
+  "src/popup/popup.js": 2,
+  "src/shared/settings.js": 1,
+  "src/shared/telemetry-config.js": 1,
+  "src/shared/telemetry.js": 3,
+  "src/shared/ui.css": 4
+}

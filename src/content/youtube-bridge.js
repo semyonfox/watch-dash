@@ -3,8 +3,7 @@
     return;
   }
 
-  // manifest registration replaced the script-tag handoff; this marker keeps
-  // a duplicate registration or stray legacy injection inert
+  // duplicate registration must leave the existing bridge in place
   root.WatchDashYouTubeBridge = Object.freeze({ version: 1 });
 
   const requestSource = "watch-dash-content";

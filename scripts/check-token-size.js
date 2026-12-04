@@ -5,7 +5,6 @@ const { execFileSync } = require("child_process");
 const root = path.resolve(__dirname, "..");
 const baselinePath = path.join(root, "scripts/token-size-baseline.json");
 const maxTokens = 5000;
-// tokens are estimated as bytes / 4, so the byte ceiling is 20,000
 const maxBytes = maxTokens * 4;
 
 const lockfiles = new Set([
@@ -27,7 +26,6 @@ const lockfiles = new Set([
 const vendoredDirs = /(^|\/)(node_modules|vendor|vendors|third[_-]party|external)\//;
 const generatedPaths =
   /(^|\/)(dist|build|out|coverage|generated|__generated__)\/|\.(min\.(js|css)|map|generated\.[^/]+|gen\.[^/]+|pb\.go|snap)$/;
-// only the first lines count, the way codegen tools stamp their headers
 const generatedMarkers = [
   "@" + "generated",
   "DO NOT " + "EDIT",
@@ -166,8 +164,7 @@ function checkAll() {
     }
   }
 
-  // the allowlist only shrinks: every entry must still be over the limit and
-  // pinned to the file's current size, so freed headroom can't be spent later
+  // pin oversized files to their current size so freed headroom cannot be spent later
   const stale = Object.entries(baseline).filter(
     ([file, bytes]) => sizes[file] === undefined || sizes[file] <= maxBytes || sizes[file] < bytes,
   );
@@ -284,3 +281,5 @@ function report(failures) {
     "\nexisting oversized files are listed in scripts/token-size-baseline.json and may only shrink.",
   );
 }
+
+module.exports = { attributeSkips, skipReason };

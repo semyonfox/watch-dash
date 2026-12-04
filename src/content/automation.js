@@ -236,7 +236,6 @@
       ? Number(rect.bottom)
       : top + rect.height;
 
-    // Fully off-screen controls cannot be seen or reached by a user.
     return right > 0 && bottom > 0 && left < width && top < height;
   }
 

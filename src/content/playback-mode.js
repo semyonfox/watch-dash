@@ -3,9 +3,7 @@
     return;
   }
 
-  // content is target-speed playback. ad means a YouTube ad boost is on the video.
-  // site-off and extension-off from ad must restore. Staying on ad is the
-  // transition that left 16x in place after the site or the extension was turned off.
+  // disabling the site or extension during an ad must restore the pre-ad speed
   const stop = Object.freeze({ state: "content", effect: "stop" });
   const enforce = Object.freeze({ state: "content", effect: "enforce" });
   const boost = Object.freeze({ state: "ad", effect: "boost" });

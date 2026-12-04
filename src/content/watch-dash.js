@@ -465,7 +465,6 @@
       return;
     }
 
-    // no selector scans off the watch surface or without a real video
     if (!video || !isPlaybackSurface(video)) {
       return;
     }

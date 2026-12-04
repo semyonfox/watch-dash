@@ -55,7 +55,6 @@
       return false;
     }
 
-    // dedupe the dom sweeps when one tick asks several times in a row
     if (adProbeResetTimer !== null) {
       return adProbeResult;
     }
@@ -87,9 +86,7 @@
       return true;
     }
 
-    // secondary confirmation needs structure that only exists while an ad
-    // module is live; preview cards can linger during content playback so
-    // they never count on their own
+    // preview cards can linger during content. Require the active ad module structure
     const adMedia = getAdMedia();
     if (adMedia && isActiveAdMedia(adMedia)) {
       return true;

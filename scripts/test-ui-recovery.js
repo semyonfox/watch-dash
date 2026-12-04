@@ -290,7 +290,6 @@ for (const surface of ["popup", "options"]) {
 
 console.log("UI storage recovery OK");
 
-// The ad-speed case sits here because scripts/test-unit.js is already at its size ceiling.
 function loadContentScripts(files, extras) {
   const context = Object.assign({ console, URL, setTimeout, clearTimeout }, extras || {});
   context.globalThis = context;

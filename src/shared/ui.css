@@ -1,6 +1,4 @@
-/* shared tokens and controls for the popup and settings page.
-   page files only add layout. colours are oklch so light and dark
-   steps look even, greys lean slightly blue, borders are alpha */
+/* ADR-0002 */
 :root {
   color-scheme: light dark;
 
@@ -43,7 +41,6 @@
   --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
 }
 
-/* dark tones the green down and uses lighter surfaces, not shadows, for depth */
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: oklch(0.17 0.008 250);
@@ -127,7 +124,6 @@ textarea {
   outline-offset: 2px;
 }
 
-/* buttons */
 button {
   min-height: var(--control-h);
   padding: 0 var(--space-3);
@@ -184,7 +180,6 @@ button:disabled {
   background: var(--danger-soft);
 }
 
-/* fields: label above, input below */
 .field {
   display: grid;
   gap: var(--space-1);
@@ -235,7 +230,6 @@ button:disabled {
   text-wrap: pretty;
 }
 
-/* panels: one container level, sentence-case headings */
 .panel {
   display: grid;
   gap: var(--space-3);
@@ -288,7 +282,6 @@ summary {
   touch-action: manipulation;
 }
 
-/* small neutral read-outs. colour lives on controls, not labels */
 .chip {
   min-width: 3.5rem;
   padding: 1px var(--space-2);
@@ -435,7 +428,6 @@ summary {
   opacity: 0.55;
 }
 
-/* range */
 .range {
   --range-fill: 0%;
   appearance: none;
@@ -510,7 +502,6 @@ summary {
   text-align: center;
 }
 
-/* save and status lines */
 .save-feedback {
   display: flex;
   align-items: center;
@@ -563,7 +554,6 @@ summary {
   gap: var(--space-2);
 }
 
-/* reset sits apart from export and import */
 .danger-zone {
   display: flex;
   flex-wrap: wrap;

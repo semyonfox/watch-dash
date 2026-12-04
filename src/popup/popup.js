@@ -503,7 +503,6 @@
   }
 
   function renderDisconnected() {
-    // polls repeat every second, so skip rewriting an unchanged empty state
     if (connectionState === "disconnected" && disconnectedTab === activeTab)
       return;
     connectionState = "disconnected";
@@ -659,7 +658,6 @@
   }
 
   function renderPlaybackSettingsButton(status) {
-    // only services with a settings page get the button, so there is no dead control
     const hasSettingsUrl = Boolean(activePlaybackSettingsUrl);
     setHidden(elements.openQuality, !hasSettingsUrl);
     if (hasSettingsUrl && status && status.platformLabel)
@@ -759,7 +757,6 @@
 
     api.scripting.unregisterContentScripts({ ids: [id] }, () => {
       if (api.runtime.lastError) {
-        // It is fine if this origin has not been registered before.
       }
 
       api.scripting.registerContentScripts([script], () => {
@@ -1058,8 +1055,7 @@
     return api;
   }
 
-  // Optional-site registration must run the same ordered bundle as the static
-  // manifest entry: the content modules communicate through shared globals.
+  // ADR-0001
   function contentScriptFiles(api) {
     const manifest =
       typeof api.runtime.getManifest === "function"
