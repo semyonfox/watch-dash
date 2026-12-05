@@ -17,4 +17,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright-core install --with-deps chromium-headless-shell
       - run: npm run check

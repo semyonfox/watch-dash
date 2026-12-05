@@ -657,10 +657,10 @@ function assertReadmeMapsSources() {
 function assertNoDependencies() {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 
-  for (const field of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+  for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
     if (pkg[field] && Object.keys(pkg[field]).length > 0) {
       errors.push(
-        `package.json declares ${field}. The repo ships as plain files with no install or build step.`,
+        `package.json declares ${field}. The extension ships as plain files with no build step.`,
       );
     }
   }
