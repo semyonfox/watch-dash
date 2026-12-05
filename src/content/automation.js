@@ -117,23 +117,25 @@
   }
 
   function resolveClickableElement(element) {
-    if (isClickable(element)) {
-      return element;
+    if (!element || typeof element.closest !== "function") {
+      return null;
     }
 
-    const child = findClickableChild(element);
-    if (child) {
-      return child;
+    if (element.matches(clickableSelector)) {
+      return isClickable(element) ? element : null;
     }
 
-    const parent =
-      element && typeof element.closest === "function"
-        ? element.closest(
-            "button, a, [role='button'], input[type='button'], input[type='submit']",
-          )
-        : null;
+    // class selectors can match a wrapper or an icon, but players listen on the control
+    const control =
+      findClickableChild(element) || element.closest(clickableSelector);
 
-    return isClickable(parent) ? parent : null;
+    if (control) {
+      return isClickable(control) ? control : null;
+    }
+
+    return typeof element.click === "function" && isClickable(element)
+      ? element
+      : null;
   }
 
   function findClickableChild(element) {

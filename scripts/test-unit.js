@@ -35,6 +35,23 @@ function loadScripts(files, extras) {
   return context;
 }
 
+function fakeButton(label, overrides) {
+  return Object.assign(
+    {
+      disabled: false,
+      value: "",
+      textContent: label,
+      checkVisibility: () => true,
+      closest: () => null,
+      matches: () => true,
+      getAttribute: (name) => (name === "aria-label" ? label : null),
+      getBoundingClientRect: () => ({ width: 80, height: 24 }),
+      querySelectorAll: () => [],
+    },
+    overrides,
+  );
+}
+
 function testSettingsStorageEnvelope() {
   const context = loadScripts([
     "src/shared/defaults.js",
@@ -83,22 +100,7 @@ function testSettingsStorageEnvelope() {
 }
 
 function testAutomationTextFallbackGate() {
-  const element = {
-    disabled: false,
-    value: "",
-    textContent: "Resume",
-    checkVisibility: () => true,
-    closest: () => null,
-    getAttribute(name) {
-      return name === "aria-label" ? "Resume" : null;
-    },
-    getBoundingClientRect() {
-      return { width: 80, height: 24 };
-    },
-    querySelectorAll() {
-      return [];
-    },
-  };
+  const element = fakeButton("Resume");
   const context = loadScripts(["src/content/automation.js"], {
     document: {
       querySelectorAll(selector) {
@@ -126,27 +128,8 @@ function testAutomationTextFallbackGate() {
 }
 
 function testAutomationTextFallbackCanBeScopedToPlayerRoot() {
-  function makeButton(label) {
-    return {
-      disabled: false,
-      value: "",
-      textContent: label,
-      checkVisibility: () => true,
-      closest: () => null,
-      getAttribute(name) {
-        return name === "aria-label" ? label : null;
-      },
-      getBoundingClientRect() {
-        return { width: 100, height: 32 };
-      },
-      querySelectorAll() {
-        return [];
-      },
-    };
-  }
-
-  const unrelatedResume = makeButton("Resume browsing carousel");
-  const playerResume = makeButton("Resume episode");
+  const unrelatedResume = fakeButton("Resume browsing carousel");
+  const playerResume = fakeButton("Resume episode");
   const playerRoot = {
     querySelectorAll(selector) {
       return selector ===
@@ -188,38 +171,12 @@ function testAutomationTextFallbackCanBeScopedToPlayerRoot() {
 }
 
 function testAutomationSkipsElementsWithPatchedVisibilityApis() {
-  const stableElement = {
-    disabled: false,
-    value: "",
-    textContent: "Resume episode",
-    checkVisibility: () => true,
-    closest: () => null,
-    getAttribute(name) {
-      return name === "aria-label" ? "Resume episode" : null;
-    },
-    getBoundingClientRect() {
-      return { width: 100, height: 32 };
-    },
-    querySelectorAll() {
-      return [];
-    },
-  };
-  const patchedElement = {
-    disabled: false,
-    value: "",
-    textContent: "Resume episode",
-    checkVisibility: () => true,
-    closest: () => null,
-    getAttribute(name) {
-      return name === "aria-label" ? "Resume episode" : null;
-    },
+  const stableElement = fakeButton("Resume episode");
+  const patchedElement = fakeButton("Resume episode", {
     getBoundingClientRect() {
       throw new Error("patched DOM failure");
     },
-    querySelectorAll() {
-      return [];
-    },
-  };
+  });
   const context = loadScripts(["src/content/automation.js"], {
     document: {
       querySelectorAll(selector) {
@@ -240,22 +197,7 @@ function testAutomationSkipsElementsWithPatchedVisibilityApis() {
 }
 
 function testAutomationSelectorRootsAndQueryCacheAvoidRepeatedScans() {
-  const target = {
-    disabled: false,
-    value: "",
-    textContent: "Skip Intro",
-    checkVisibility: () => true,
-    closest: () => null,
-    getAttribute() {
-      return null;
-    },
-    getBoundingClientRect() {
-      return { width: 80, height: 24 };
-    },
-    querySelectorAll() {
-      return [];
-    },
-  };
+  const target = fakeButton("Skip Intro", { getAttribute: () => null });
   const playerRootQueries = [];
   const documentQueries = [];
   const playerRoot = {
@@ -2300,35 +2242,13 @@ function testAutomationTextHelpersAndQueryGuards() {
 }
 
 function testAutomationSkipsDisabledAndAriaDisabledCandidates() {
-  function makeButton(label, overrides) {
-    return Object.assign(
-      {
-        disabled: false,
-        value: "",
-        textContent: label,
-        checkVisibility: () => true,
-        closest: () => null,
-        getAttribute(name) {
-          return name === "aria-label" ? label : null;
-        },
-        getBoundingClientRect() {
-          return { width: 80, height: 24 };
-        },
-        querySelectorAll() {
-          return [];
-        },
-      },
-      overrides,
-    );
-  }
-
-  const disabledButton = makeButton("Skip Intro", { disabled: true });
-  const ariaDisabledButton = makeButton("Skip Intro", {
+  const disabledButton = fakeButton("Skip Intro", { disabled: true });
+  const ariaDisabledButton = fakeButton("Skip Intro", {
     getAttribute(name) {
       return name === "aria-disabled" ? "true" : null;
     },
   });
-  const liveButton = makeButton("Skip Intro");
+  const liveButton = fakeButton("Skip Intro");
   const context = loadScripts(["src/content/automation.js"], {
     document: {
       querySelectorAll(selector) {
