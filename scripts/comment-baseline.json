@@ -5,7 +5,7 @@
   "scripts/validate-extension.js": 3,
   "src/background/service-worker.js": 1,
   "src/content/adapter-detection.js": 2,
-  "src/content/automation.js": 3,
+  "src/content/automation.js": 4,
   "src/content/media.js": 3,
   "src/content/playback-mode.js": 1,
   "src/content/watch-dash.js": 10,
