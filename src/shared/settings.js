@@ -1,302 +1,215 @@
 (function registerWatchDashSettings(root) {
-  const defaults = root.WatchDashDefaults;
+  const minSpeed = 0.25;
+  const maxSpeed = 16;
+  const maxDisabledSites = 50;
 
-  if (!defaults) {
-    return;
+  const sponsorBlockCategories = Object.freeze([
+    "sponsor",
+    "selfpromo",
+    "interaction",
+    "intro",
+    "outro",
+    "preview",
+    "filler",
+    "music_offtopic",
+  ]);
+
+  const youtubeQualities = Object.freeze(["auto", "2160", "1440", "1080", "720", "480"]);
+
+  const defaults = Object.freeze({
+    enabled: true,
+    defaultSpeed: 1,
+    speedStep: 0.1,
+    rememberSiteSpeed: true,
+    hotkeys: true,
+    increaseKey: "key:+",
+    decreaseKey: "key:-",
+    resetKey: "key:\\",
+    adSpeedup: true,
+    adSpeed: 16,
+    adMute: true,
+    skipIntro: true,
+    skipRecap: true,
+    autoNext: true,
+    skipStillHere: true,
+    netflixTopBitrate: false,
+    youtubeQuality: "auto",
+    sponsorBlock: false,
+    sponsorBlockCategories: Object.freeze(["sponsor", "selfpromo", "intro", "outro"]),
+    disabledSites: Object.freeze([]),
+  });
+
+  const numberRanges = Object.freeze({
+    defaultSpeed: [minSpeed, maxSpeed],
+    speedStep: [0.05, 1],
+    adSpeed: [1, maxSpeed],
+  });
+
+  // v1 stored different names under the same storage key. reading them as a
+  // fallback carries an upgrading user's choices over without a migration step
+  const v1Names = Object.freeze({
+    defaultSpeed: "targetSpeed",
+    adSpeedup: "youtubeAdSpeedup",
+    adSpeed: "youtubeAdSpeed",
+    skipIntro: "skipIntros",
+    skipRecap: "skipRecaps",
+    autoNext: "autoNextEpisode",
+    skipStillHere: "continuePlaying",
+    increaseKey: "increaseHotkey",
+    decreaseKey: "decreaseHotkey",
+    resetKey: "resetHotkey",
+  });
+
+  function clampSpeed(value, fallback = 1) {
+    return clampNumber(value, minSpeed, maxSpeed, fallback);
   }
 
-  const qualityTargets = Object.freeze([480, 720, 1080, 1440, 2160]);
-  const minSpeedLimit = 0.25;
-  const maxSpeedLimit = 16;
-  // strings people write by hand or paste from other tools
-  const booleanFalseTexts = new Set(["", "false", "0", "off", "no"]);
-
-  function normalize(value) {
-    const rawSettings = unwrapStorageValue(value);
-    const input =
-      rawSettings && typeof rawSettings === "object" ? rawSettings : {};
-    const next = {};
-
-    for (const [key, defaultValue] of Object.entries(
-      defaults.defaultSettings,
-    )) {
-      const value = Object.prototype.hasOwnProperty.call(input, key)
-        ? input[key]
-        : defaultValue;
-      next[key] =
-        typeof defaultValue === "boolean" ? coerceBoolean(value) : value;
-    }
-    next.minSpeed = clampNumber(
-      next.minSpeed,
-      minSpeedLimit,
-      maxSpeedLimit,
-      defaults.defaultSettings.minSpeed,
-    );
-    next.maxSpeed = clampNumber(
-      next.maxSpeed,
-      minSpeedLimit,
-      maxSpeedLimit,
-      defaults.defaultSettings.maxSpeed,
-    );
-
-    if (next.minSpeed > next.maxSpeed) {
-      next.minSpeed = defaults.defaultSettings.minSpeed;
-      next.maxSpeed = defaults.defaultSettings.maxSpeed;
+  function clampNumber(value, min, max, fallback) {
+    const number = typeof value === "number" ? value : Number.NaN;
+    if (!Number.isFinite(number)) {
+      return fallback;
     }
 
-    next.targetSpeed = clampNumber(
-      next.targetSpeed,
-      next.minSpeed,
-      next.maxSpeed,
-      1,
-    );
-    next.speedStep = clampNumber(
-      next.speedStep,
-      0.01,
-      1,
-      defaults.defaultSettings.speedStep,
-    );
-    next.qualityTargetHeight = clampQualityTarget(next.qualityTargetHeight);
-    next.youtubeAdSpeed = clampNumber(
-      next.youtubeAdSpeed,
-      1,
-      next.maxSpeed,
-      defaults.defaultSettings.youtubeAdSpeed,
-    );
-    next.clickCooldownMs = clampNumber(
-      next.clickCooldownMs,
-      500,
-      10000,
-      defaults.defaultSettings.clickCooldownMs,
-    );
-    for (const key of ["increaseHotkey", "decreaseHotkey", "resetHotkey"]) {
-      next[key] = typeof input[key] === "string" && (input[key] === "" || parseHotkey(input[key]))
-        ? input[key] : defaults.defaultSettings[key];
-    }
-    next.actionTimings = {};
-    for (const id of ["skip-intro", "skip-recap", "skip-credits", "continue-playing", "next-episode", "next-video", "skip-ad"]) {
-      const timing = input.actionTimings?.[id];
-      if (!timing || typeof timing !== "object") continue;
-      next.actionTimings[id] = { delayMs: clampNumber(timing.delayMs, 0, 30000, 0) };
-      if (timing.cooldownMs !== undefined && timing.cooldownMs !== null && timing.cooldownMs !== "")
-        next.actionTimings[id].cooldownMs = clampNumber(timing.cooldownMs, 500, 120000, next.clickCooldownMs);
-    }
-    next.speedMemory = ["global", "platform", "site"].includes(input.speedMemory) ? input.speedMemory : "global";
-    next.platformSpeeds = cleanSpeeds(input.platformSpeeds, false, next);
-    next.originSpeeds = cleanSpeeds(input.originSpeeds, true, next);
-    next.disabledOrigins = Array.isArray(input.disabledOrigins)
-      ? [...new Set(input.disabledOrigins.filter(validOrigin))].slice(0, 20) : [];
-    return next;
+    // two decimals keeps stepped values from drifting into 1.2000000000000002
+    return Math.round(Math.min(max, Math.max(min, number)) * 100) / 100;
   }
 
-  function actionTiming(settings, action) {
-    const override = settings.actionTimings[action.id];
-    return {
-      delayMs: override?.delayMs ?? 0,
-      cooldownMs: override?.cooldownMs ?? (action.cooldownMs || settings.clickCooldownMs),
-    };
-  }
-
+  // a binding is "key:<KeyboardEvent.key>" or "code:<KeyboardEvent.code>", with
+  // optional Alt+ and Shift+ prefixes. an empty string turns the hotkey off
   function parseHotkey(binding) {
-    if (typeof binding !== "string" || binding.length > 60) return null;
-    const match = /^(Alt\+)?(Shift\+)?(key|code):(.+)$/.exec(binding);
-    if (!match) return null;
-    return { alt: Boolean(match[1]), shift: Boolean(match[2]), kind: match[3], value: match[4] };
+    const match = /^(Alt\+)?(Shift\+)?(key|code):(.{1,30})$/.exec(binding);
+    return match ? { alt: Boolean(match[1]), shift: Boolean(match[2]), kind: match[3], value: match[4] } : null;
   }
 
   function matchesHotkey(event, binding) {
     const parsed = parseHotkey(binding);
-    return Boolean(parsed && !event.defaultPrevented && !event.repeat && !event.isComposing &&
-      !event.ctrlKey && !event.metaKey && !event.getModifierState?.("AltGraph") &&
-      Boolean(event.altKey) === parsed.alt && Boolean(event.shiftKey) === parsed.shift &&
-      event[parsed.kind] === parsed.value);
-  }
-
-  function validOrigin(value) {
-    if (typeof value !== "string" || value.length > 100) return false;
-    try {
-      const url = new URL(value);
-      return ["http:", "https:"].includes(url.protocol) && url.origin === value;
-    } catch { return false; }
-  }
-
-  function cleanSpeeds(value, origins, settings) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-    const entries = Object.entries(value).filter(([key, speed]) =>
-      (origins ? validOrigin(key) : /^[a-z][a-z0-9-]{0,30}$/.test(key)) &&
-      typeof speed === "number" && Number.isFinite(speed));
-    return Object.fromEntries(entries.slice(-20).map(([key, speed]) =>
-      [key, clampNumber(speed, settings.minSpeed, settings.maxSpeed, 1)]));
-  }
-
-  function speedFor(settings, origin, platform) {
-    const speed = settings.speedMemory === "site" ? settings.originSpeeds[origin]
-      : settings.speedMemory === "platform" ? settings.platformSpeeds[platform] : undefined;
-    return speed ?? settings.targetSpeed;
-  }
-
-  function rememberSpeed(settings, speed, origin, platform) {
-    const field = settings.speedMemory === "site" && validOrigin(origin) ? "originSpeeds"
-      : settings.speedMemory === "platform" && platform ? "platformSpeeds" : null;
-    if (!field) return normalize({ ...settings, targetSpeed: speed });
-    const key = field === "originSpeeds" ? origin : platform;
-    const entries = Object.entries(settings[field]).filter(([entry]) => entry !== key);
-    return normalize({ ...settings, [field]: Object.fromEntries([...entries, [key, speed]]) });
-  }
-
-  function coerceBoolean(value) {
-    if (typeof value === "string") {
-      return !booleanFalseTexts.has(value.trim().toLowerCase());
-    }
-
-    return Boolean(value);
-  }
-
-  function hasKnownSettingKey(value) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
+    if (!parsed || event.ctrlKey || event.metaKey || Boolean(event.altKey) !== parsed.alt) {
       return false;
     }
 
-    return Object.keys(defaults.defaultSettings).some((key) =>
-      Object.prototype.hasOwnProperty.call(value, key),
-    );
-  }
-
-  function isSettingsPayload(value) {
-    return hasKnownSettingKey(value);
-  }
-
-  function parseImportedSettings(text) {
-    if (typeof text !== "string" || !text.trim()) {
-      throw new Error("Paste exported WatchDash settings as JSON text first.");
+    // event.key already folds shift in ("+" is shift and "="), so only physical
+    // code bindings compare it
+    if (parsed.kind === "code" && Boolean(event.shiftKey) !== parsed.shift) {
+      return false;
     }
 
-    let parsed;
-
-    try {
-      parsed = JSON.parse(text);
-    } catch (error) {
-      throw new Error("That text is not valid JSON. Paste the whole export, from the first { to the last }.");
-    }
-
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new Error("Expected a JSON object of WatchDash settings.");
-    }
-
-    const source = resolveImportSource(parsed);
-
-    if (!hasKnownSettingKey(source)) {
-      throw new Error("No WatchDash settings were found in that JSON.");
-    }
-
-    return normalize(source);
+    return event[parsed.kind] === parsed.value;
   }
 
-  function resolveImportSource(parsed) {
-    let source = parsed;
-
-    if (
-      source.watchDashSettings &&
-      typeof source.watchDashSettings === "object"
-    ) {
-      source = source.watchDashSettings;
+  // alt combinations record the physical key, since alt turns letters into
+  // symbols on macOS and some layouts
+  function hotkeyFromEvent(event) {
+    if (event.altKey) {
+      return `Alt+${event.shiftKey ? "Shift+" : ""}code:${event.code}`;
     }
-
-    if (
-      source.settings &&
-      typeof source.settings === "object" &&
-      !Array.isArray(source.settings)
-    ) {
-      source = source.settings;
-    }
-
-    return source;
+    return `key:${event.key}`;
   }
 
-  function toExportText(value) {
-    return JSON.stringify(toStorageValue(value), null, 2);
-  }
-
-  function clampNumber(value, min, max, fallback) {
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric)) {
-      return fallback;
-    }
-
-    return Math.min(max, Math.max(min, Math.round(numeric * 100) / 100));
-  }
-
-  function clampQualityTarget(value) {
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric)) {
-      return defaults.defaultSettings.qualityTargetHeight;
-    }
-
-    return qualityTargets.reduce((best, target) => {
-      return Math.abs(target - numeric) < Math.abs(best - numeric)
-        ? target
-        : best;
-    }, qualityTargets[0]);
-  }
-
-  function qualityTargetIndex(height) {
-    return Math.max(0, qualityTargets.indexOf(clampQualityTarget(height)));
-  }
-
-  function qualityTargetText(height) {
-    const target = clampQualityTarget(height);
-    return target >= 2160 ? "4K" : `${target}p`;
-  }
-
-  function unwrapStorageValue(value) {
-    if (!value || typeof value !== "object") {
-      return null;
-    }
-
-    if (value.settings && typeof value.settings === "object") {
-      return value.settings;
-    }
-
-    return value;
-  }
-
-  function toStorageValue(value) {
-    return {
-      version: defaults.version,
-      settings: normalize(value),
-    };
-  }
-
-  function needsStorageMigration(value) {
-    if (!value || typeof value !== "object") {
-      return true;
-    }
-
-    return (
-      value.version !== defaults.version ||
-      !value.settings ||
-      typeof value.settings !== "object"
-    );
-  }
-
-  root.WatchDashSettings = Object.freeze({
-    actionTiming,
-    parseHotkey,
-    matchesHotkey,
-    validOrigin,
-    speedFor,
-    rememberSpeed,
-    qualityTargets,
-    normalize,
-    coerceBoolean,
-    clampNumber,
-    clampQualityTarget,
-    qualityTargetIndex,
-    qualityTargetText,
-    toExportText,
-    parseImportedSettings,
-    isSettingsPayload,
-    toStorageValue,
-    needsStorageMigration,
+  const codeLabels = Object.freeze({
+    BracketLeft: "[",
+    BracketRight: "]",
+    Backslash: "\\",
+    Comma: ",",
+    Period: ".",
+    Slash: "/",
+    Semicolon: ";",
+    Quote: "'",
+    Backquote: "`",
+    Minus: "-",
+    Equal: "=",
   });
+
+  function describeHotkey(binding) {
+    const parsed = parseHotkey(binding);
+    if (!parsed) {
+      return "Off";
+    }
+
+    const value =
+      parsed.kind === "code" ? codeLabels[parsed.value] || parsed.value.replace(/^(Key|Digit)/, "") : parsed.value;
+    return [parsed.alt && "Alt", parsed.shift && "Shift", value === " " ? "Space" : value].filter(Boolean).join("+");
+  }
+
+  function siteKey(hostname) {
+    return String(hostname || "").toLowerCase().replace(/^www\./, "");
+  }
+
+  function normalizeSites(value) {
+    if (!Array.isArray(value)) {
+      return [];
+    }
+
+    // v1 kept full origins, v2 keeps hosts like the per-site speeds do
+    const hosts = value.flatMap((entry) => {
+      if (typeof entry !== "string") {
+        return [];
+      }
+      try {
+        return [siteKey(entry.includes("://") ? new URL(entry).hostname : entry)];
+      } catch {
+        return [];
+      }
+    });
+
+    return [...new Set(hosts.filter((host) => /^[a-z0-9.-]{1,253}$/.test(host)))].slice(-maxDisabledSites);
+  }
+
+  // storage and messages are the only inputs, so anything unexpected falls back
+  // to the default instead of being coerced
+  function normalize(input) {
+    const source = input && typeof input === "object" ? input : {};
+    const result = {};
+
+    for (const [key, fallback] of Object.entries(defaults)) {
+      const value = key in source || !v1Names[key] ? source[key] : source[v1Names[key]];
+
+      if (typeof fallback === "boolean") {
+        result[key] = typeof value === "boolean" ? value : fallback;
+      } else if (typeof fallback === "number") {
+        const [min, max] = numberRanges[key];
+        result[key] = clampNumber(value, min, max, fallback);
+      } else if (key.endsWith("Key")) {
+        result[key] = value === "" || (typeof value === "string" && parseHotkey(value)) ? value : fallback;
+      } else if (key === "youtubeQuality") {
+        result[key] = youtubeQualities.includes(value) ? value : fallback;
+      } else if (key === "disabledSites") {
+        result[key] = normalizeSites(key in source ? value : source.disabledOrigins);
+      } else {
+        result[key] = Array.isArray(value)
+          ? sponsorBlockCategories.filter((category) => value.includes(category))
+          : [...fallback];
+      }
+    }
+
+    // v1 applied its quality target whenever its youtube quality switch was on
+    if (!("youtubeQuality" in source) && source.youtubeQualityControls === true) {
+      const height = String(source.qualityTargetHeight);
+      result.youtubeQuality = youtubeQualities.includes(height) ? height : defaults.youtubeQuality;
+    }
+
+    return result;
+  }
+
+  const api = Object.freeze({
+    storageKey: "watchDashSettings",
+    siteScriptFiles: Object.freeze(["src/shared/settings.js", "src/content/core.js", "src/content/skips.js"]),
+    siteSpeedsKey: "watchDashSiteSpeeds",
+    minSpeed,
+    maxSpeed,
+    defaults,
+    sponsorBlockCategories,
+    youtubeQualities,
+    clampSpeed,
+    normalize,
+    siteKey,
+    matchesHotkey,
+    hotkeyFromEvent,
+    describeHotkey,
+  });
+
+  root.WatchDashSettings = api;
+
+  if (typeof module === "object" && module.exports) {
+    module.exports = api;
+  }
 })(globalThis);

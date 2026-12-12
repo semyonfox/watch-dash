@@ -1,6 +1,5 @@
 {
-  "scripts/test-unit.js": 70688,
-  "src/content/watch-dash.js": 29728,
-  "src/options/options.js": 22398,
-  "src/popup/popup.js": 31911
+  "docs/archive/v1/team-reports/code-audit.md": 21643,
+  "docs/archive/v1/team-reports/product.md": 25759,
+  "scripts/test-unit.js": 23485
 }

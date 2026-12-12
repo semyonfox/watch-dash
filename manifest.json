@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "WatchDash: Speed Control & Auto Skip",
   "short_name": "WatchDash",
-  "version": "0.5.0",
-  "description": "Speed controls, auto-skip, next episode, and playback diagnostics for streaming sites.",
+  "version": "2.0.0",
+  "description": "Playback speed that sticks, ad fast-forward, intro and recap skips, SponsorBlock. No tracking.",
   "icons": {
     "16": "src/assets/icon-16.png",
     "32": "src/assets/icon-32.png",
@@ -20,12 +20,19 @@
       "128": "src/assets/icon-128.png"
     }
   },
-  "options_ui": {
-    "page": "src/options/options.html",
-    "open_in_tab": true
-  },
   "background": {
-    "service_worker": "src/background/service-worker.js"
+    "service_worker": "src/background/service-worker.js",
+    "scripts": [
+      "src/shared/settings.js",
+      "src/background/sponsorblock.js",
+      "src/background/service-worker.js"
+    ]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "watch-dash@semyon.ie",
+      "strict_min_version": "128.0"
+    }
   },
   "permissions": [
     "activeTab",
@@ -57,19 +64,18 @@
     "*://*.peacocktv.com/*",
     "*://*.paramountplus.com/*",
     "*://*.youtube.com/*",
-    "*://youtu.be/*",
     "*://*.crunchyroll.com/*",
     "*://*.tubi.tv/*",
     "*://*.tubitv.com/*",
     "*://therokuchannel.roku.com/*",
     "*://*.therokuchannel.roku.com/*",
     "*://*.pluto.tv/*",
+    "*://*.adultswim.com/*",
     "http://localhost/*",
     "https://localhost/*",
     "http://127.0.0.1/*",
     "https://127.0.0.1/*",
-    "http://[::1]/",
-    "https://[::1]/"
+    "https://sponsor.ajay.app/*"
   ],
   "optional_host_permissions": [
     "http://*/*",
@@ -102,49 +108,94 @@
         "*://*.peacocktv.com/*",
         "*://*.paramountplus.com/*",
         "*://*.youtube.com/*",
-        "*://youtu.be/*",
         "*://*.crunchyroll.com/*",
         "*://*.tubi.tv/*",
         "*://*.tubitv.com/*",
         "*://therokuchannel.roku.com/*",
         "*://*.therokuchannel.roku.com/*",
         "*://*.pluto.tv/*",
+        "*://*.adultswim.com/*",
         "http://localhost/*",
         "https://localhost/*",
         "http://127.0.0.1/*",
-        "https://127.0.0.1/*",
-        "http://[::1]/",
-        "https://[::1]/"
+        "https://127.0.0.1/*"
       ],
       "js": [
-        "src/shared/defaults.js",
         "src/shared/settings.js",
-        "src/content/adapter-common.js",
-        "src/content/adapter-detection.js",
-        "src/content/adapters/netflix.js",
-        "src/content/adapters/streaming.js",
-        "src/content/adapters/youtube.js",
-        "src/content/adapters/jellyfin.js",
-        "src/content/platforms.js",
-        "src/content/media.js",
-        "src/content/automation.js",
-        "src/content/youtube-controller.js",
-        "src/content/playback-mode.js",
-        "src/content/speed-toast.js",
-        "src/content/watch-dash.js"
+        "src/content/core.js"
       ],
       "run_at": "document_idle"
     },
     {
       "matches": [
-        "*://*.youtube.com/*",
-        "*://youtu.be/*"
+        "*://*.youtube.com/*"
       ],
       "js": [
-        "src/content/youtube-bridge.js"
+        "src/content/youtube.js"
       ],
-      "run_at": "document_start",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.youtube.com/*"
+      ],
+      "js": [
+        "src/content/youtube-quality.js"
+      ],
+      "run_at": "document_idle",
       "world": "MAIN"
+    },
+    {
+      "matches": [
+        "*://*.netflix.com/*",
+        "*://*.primevideo.com/*",
+        "*://*.amazon.com/*",
+        "*://*.amazon.co.uk/*",
+        "*://*.amazon.de/*",
+        "*://*.amazon.fr/*",
+        "*://*.amazon.it/*",
+        "*://*.amazon.es/*",
+        "*://*.amazon.ca/*",
+        "*://*.amazon.com.au/*",
+        "*://*.amazon.co.jp/*",
+        "*://*.amazon.in/*",
+        "*://*.amazon.com.br/*",
+        "*://*.amazon.com.mx/*",
+        "*://*.amazon.nl/*",
+        "*://*.disneyplus.com/*",
+        "*://*.max.com/*",
+        "*://*.hbomax.com/*",
+        "*://*.hulu.com/*",
+        "*://tv.apple.com/*",
+        "*://*.tv.apple.com/*",
+        "*://*.peacocktv.com/*",
+        "*://*.paramountplus.com/*",
+        "*://*.crunchyroll.com/*",
+        "*://*.tubi.tv/*",
+        "*://*.tubitv.com/*",
+        "*://*.pluto.tv/*",
+        "*://*.adultswim.com/*",
+        "http://localhost/*",
+        "https://localhost/*",
+        "http://127.0.0.1/*",
+        "https://127.0.0.1/*"
+      ],
+      "js": [
+        "src/content/skips.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.crunchyroll.com/*"
+      ],
+      "js": [
+        "src/shared/settings.js",
+        "src/content/core.js",
+        "src/content/skips.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
     }
   ],
   "commands": {
@@ -163,7 +214,7 @@
     "reset-speed": {
       "description": "Reset playback speed"
     },
-    "toggle-autopilot": {
+    "toggle-enabled": {
       "description": "Toggle WatchDash"
     }
   }

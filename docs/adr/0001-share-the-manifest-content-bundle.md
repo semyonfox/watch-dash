@@ -1,5 +1,5 @@
 # ADR-0001 Share the manifest's content bundle
 
-The extension loads its content modules into a shared scope. Each module must run after the modules whose globals it reads.
+The extension loads its content modules into a shared scope. Each module must run after the modules whose globals it reads, so `settings.js` comes before `core.js`, and every site module comes after both.
 
-The manifest owns the order and the list of platform adapters. The popup uses the same ordered list when registering the bundle for a site the user has enabled. The validator reads the adapter files from the manifest and checks the order of dependency pairs when both files are present. This keeps optional-site registration and the static bundle in step when modules move or adapters are added.
+The manifest owns the order. Sites the user enables get `siteScriptFiles` from `src/shared/settings.js`, which is the manifest's core bundle plus the skips table so self-hosted players like Jellyfin work on any address. The popup registers that list and the service worker registers it again on every update, so earlier registrations never point at files that have moved. The validator checks that the list matches the manifest's core bundle.

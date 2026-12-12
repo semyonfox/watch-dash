@@ -1,110 +1,78 @@
 # WatchDash: Speed Control & Auto Skip
 
-Manifest V3 browser extension for streaming playback utilities across the major web players. The current adapter set covers Netflix, Prime Video/Amazon, Disney+, HBO Max/Max, Hulu, Apple TV+, Peacock, Paramount+, YouTube, Crunchyroll, Tubi, The Roku Channel, Pluto TV, and local Jellyfin.
+Manifest V3 browser extension for Chrome, Edge, Brave and Firefox 128+. It does four things:
 
-## Current Features
+- **Speed that sticks.** Set a speed once and WatchDash keeps it per site, across episodes and player reloads.
+- **Ad fast-forward.** While YouTube, Prime Video, Disney+, Max, Hulu, Peacock, Paramount+, Crunchyroll, Tubi, Pluto TV or Adult Swim shows an ad, the video plays at 16x (configurable, capped lower where the player stalls), muted. Your speed and sound come back when the ad ends.
+- **Intro, recap and credits skips.** The player's own skip intro, skip recap, next episode and "still watching?" buttons are clicked on Netflix, Prime Video, Disney+, Max, Hulu, Peacock, Paramount+, Apple TV+, Pluto TV and Jellyfin.
+- **SponsorBlock on YouTube.** Opt-in segments (sponsors, intros, outros and more) are skipped by timestamp.
 
-- Playback speed control from 0.25x to 16x.
-- Presets and popup controls.
-- Optional speed memory per platform or exact site origin. The global speed remains the fallback. Each map keeps its 20 most recently changed entries.
-- Disable sites in the popup or manage up to 20 exact origins in Settings. Exclusions stop playback changes, hotkeys and automation, and sync with preferences.
-- Page hotkeys default to Alt+[ / Alt+] for speed and Alt+\ to reset. Customise key or physical-code bindings, or disable them individually in Settings. Editable fields, composition, AltGraph, Ctrl and Meta combinations are ignored.
-- Browser extension commands are independent of page hotkeys and use the browser's extension shortcut settings. The popup Hotkeys switch affects page shortcuts only.
-- Platform coverage:
-  - Full adapter detection and speed controls on Netflix, Prime Video/Amazon, Disney+, HBO Max/Max, Hulu, Apple TV+, Peacock, Paramount+, YouTube, Crunchyroll, Tubi, The Roku Channel, Pluto TV, and local Jellyfin.
-  - Jellyfin is detected by app signals on localhost or 127.0.0.1 `/web/` or `/jellyfin/` routes.
-  - On other sites, use **Enable on this site** in the popup. Once access is granted, WatchDash controls an HTML5 video there. Its skip buttons remain limited to known platform adapters. Remote Jellyfin pages use their adapter when the app shell is detected.
-- Platform-specific popup controls:
-  - YouTube exposes quality, ad skip, and ad speed controls.
-  - Other services only show the automation toggles their adapter can use.
-- YouTube-specific controls:
-  - Apply the quality target to YouTube's player when available.
-  - Temporarily speed up ads to 16x, then restore the pre-ad playback speed when the ad ends or is skipped.
-  - Auto-click YouTube's current skip-ad controls when they appear.
-  - Jump the ad video near its end when YouTube is in ad mode but no visible skip-ad control is exposed.
-  - Use YouTube's current next-video, autonav endscreen, and Play Now controls for auto-next.
-- Per-action delay and cooldown controls in Settings. Blank cooldowns preserve adapter defaults, then use the global click cooldown. Delay waits for the same eligible control to remain present.
-- Button automation where the platform exposes accessible player controls:
-  - Skip intro.
-  - Skip recap.
-  - Skip credits.
-  - Play next episode/video after the current video ends, with Netflix end-card next buttons handled near the end of playback.
-  - Continue playing.
-- Playback diagnostics:
-  - Active platform.
-  - Current rate.
-  - Decoded video resolution when the browser exposes it.
-  - Dropped frame counter when available.
-- Local quality guidance lists browser/OS hints, codec support and Encrypted Media API availability, with service-specific checks. These hints do not certify DRM, HDCP or subscription eligibility. No licence probes or telemetry are used.
-- Quality target slider for diagnostics. It compares the decoded resolution with your target, but it does not force account, browser, or DRM quality.
-- Netflix playback settings shortcut when the active platform exposes a settings URL.
+It's meant to replace Multi Skipper, Netflix Speeder and Netflix - higher quality. Those three ship the same data-collection SDK, which uses your logged-in session to pull your name, email and viewing history from each service and upload it. The two Netflix ones do this by default. Multi Skipper holds its features back until you agree to "share anonymous viewing insights". WatchDash has no server and sends nothing except the optional SponsorBlock lookup.
 
-## Platform Priority
+The popup also has speed presets, a per-site off switch, the resolution the browser is decoding with its dropped frames, rebindable page hotkeys and a YouTube quality ceiling. Settings saved by v1 carry over on update, including custom sites, disabled sites, per-site speeds and hotkey bindings.
 
-The first platform wave follows U.S. streaming engagement and TV viewing data, plus local Jellyfin as a self-hosted target. The sources and reasoning are in [docs/research.md](docs/research.md#market-notes).
+v1 tried to cover 15 streaming platforms by polling the page and clicking whatever looked like a button. Every site redesign broke it, and every fix added another heuristic. v2 reacts to the video element's own events and claims less. The v1 docs and audits are in [docs/archive/v1](docs/archive/v1).
 
-## Load Unpacked
+## How it works
 
-1. Open `brave://extensions`, `chrome://extensions`, or `edge://extensions`.
-2. Enable Developer mode.
-3. Choose Load unpacked.
-4. Select the cloned repository folder.
+`src/content/core.js` runs on every supported site and listens for media events in the capture phase (`loadstart`, `loadedmetadata`, `play`, `ratechange`). Nothing polls. Each `ratechange` is one of three things:
 
-## Validate
+1. The echo of WatchDash's own write. Ignored.
+2. You picking a speed in the site's own menu (the page has a fresh user gesture and the player isn't loading, seeking or buffering). WatchDash follows it for the tab but doesn't save it.
+3. The player resetting the speed. WatchDash puts your speed back, up to four times per load or seek. After that the player wins instead of the two fighting forever.
+
+The loading, seeking and buffering check matters because many players re-assert their own rate after a seek, and the click or arrow key that caused the seek still counts as a fresh gesture.
+
+Only the popup, the hotkeys and the browser commands save a site speed. Turning WatchDash off only undoes speeds it set itself.
+
+`src/content/youtube.js` watches the `class` attribute of `#movie_player` for `ad-showing`. During an ad it overrides the core's speed and mutes the ad. When the ad ends it clears the override, and the core restores your speed. Once YouTube shows its skip button, WatchDash ends the ad by seeking to its end. It never clicks the button: YouTube checks `isTrusted` on that click and reports a scripted one to its ad block detection. It also fetches SponsorBlock segments when a video loads and seeks past one when playback enters it. At 16x the browser's `timeupdate` only fires every 4 seconds of video, so a segment about to start gets its own timer. It never seeks while paused or during an ad.
+
+Ads on every site go through the same path. A site module reports whether an ad is on screen (`core.setAd`), and the core owns the speed override and the muting. A fresh ad element that starts mid-ad gets the same treatment.
+
+`src/content/skips.js` is a table of sites. Each entry lists the buttons to click and the markers that mean an ad is on screen. Checks run off a coalesced `MutationObserver` plus `timeupdate`, so prompts that show while paused still get answered. Sites whose buttons live in shadow roots (Disney+, Apple TV+) also get a 1-second check while the tab is visible. These players publish no timestamps, so this table is the part of WatchDash most likely to break after a site redesign. Many of the selectors come from Multi Skipper (MIT, copyright 2020 Pavel Bucka).
+
+Jellyfin is self-hosted, so the skips table finds it by the app's own `application-name` meta tag rather than a hostname. It works on localhost out of the box and on any other address after **Enable on this site**.
+
+The **YouTube quality ceiling** is applied by `src/content/youtube-quality.js`, which runs in the page's main world because YouTube's player API isn't reachable from a content script. It picks the best level at or below the ceiling when a video loads. `youtube.js` hands it the setting through a `data-watch-dash-quality` attribute on `<html>`.
+
+**Netflix: pin top bitrate** is off by default. It opens Netflix's hidden stream menu (Ctrl+Alt+Shift+S) once per video and picks the highest bitrate offered. It can't add resolutions the browser isn't licensed for: Chromium on Linux stays at 720p.
+
+## Hotkeys
+
+On a page with a visible video, while not typing:
+
+- `+` or `=` faster
+- `-` slower
+- `\` reset to 1x
+
+Rebind or turn off each one under **General** in the popup. Bindings with Alt record the physical key, so they work on any layout. Browser-level shortcuts (`Alt+.` and `Alt+,` by default) can be changed at `chrome://extensions/shortcuts`.
+
+## Sites
+
+Speed control runs on Netflix, Prime Video/Amazon, Disney+, Max, Hulu, Apple TV+, Peacock, Paramount+, YouTube, Crunchyroll, Tubi, The Roku Channel, Pluto TV, Adult Swim and localhost. On any other site, click **Enable on this site** in the popup. That grants access to that one origin and registers the speed core and skips table there. **Remove access to this site** takes it away again. **Off on this site** stops WatchDash on any site without removing access.
+
+## Privacy
+
+There's no WatchDash server. Settings live in browser sync storage, and per-site speeds live in local storage.
+
+SponsorBlock is off by default. When you turn it on, the service worker asks `sponsor.ajay.app` for segments using only the first 4 hex characters of the video ID's SHA-256. That covers a bucket of videos, so the server can't tell which one you're watching. Segment data comes from the [SponsorBlock](https://sponsor.ajay.app) community under CC BY-NC-SA 4.0.
+
+The popup's readout font is [Martian Mono](https://github.com/evilmartians/mono), bundled under the SIL Open Font License (`src/assets/fonts/OFL.txt`).
+
+## Load unpacked
+
+1. Open `chrome://extensions`, `brave://extensions` or `edge://extensions`.
+2. Turn on Developer mode.
+3. Choose **Load unpacked** and pick this folder.
+
+## Check
 
 ```sh
+npm install
+npx playwright-core install chromium-headless-shell
 npm run check
 ```
 
-This runs manifest validation, the file size check, the unit, telemetry and UI storage-recovery suites, then `scripts/test-browser.js`, which runs the automation helpers in headless Chromium against real HTML. CI runs the same command on pushes and pull requests to `main`. No build step is required. The files in this directory are the extension, and nothing in `node_modules` ships with it.
+`npm run check` validates the manifest and file references, enforces the file size and comment baselines, then runs two suites. `scripts/test-unit.js` runs the real content scripts inside a fake page in Node, so speed handling, ad handling and segment skipping are exercised through media events. `scripts/test-browser.js` runs them in headless Chromium against real video elements, for behaviour a fake page can't prove, such as YouTube's skip button and players that reset speed after a seek. There's no build step: the files in this folder are the extension.
 
-Run `npm install` once after cloning, then `npx playwright-core install chromium-headless-shell` for the browser suite. `npm install` also points Git at `.githooks/`, whose pre-commit hook blocks staged files over 5,000 tokens (bytes / 4). Lockfiles, binaries, generated and vendored files are skipped. Files that were already over the limit are listed in `scripts/token-size-baseline.json` and may only shrink. After shrinking one, run `node scripts/check-token-size.js --shrink` and commit the baseline.
-
-## Privacy and Permissions
-
-WatchDash has no application server and does not send browsing history, video metadata, playback status, or settings to one. Settings use the browser's sync storage, which may sync them through the browser provider when sync is enabled. Anonymous screen counts and fixed error categories are off by default. Collection requires explicit owner configuration in `src/shared/telemetry-config.js`, permission for that host and a local user opt-in in Settings. GPC and Do Not Track disable collection. No collector endpoint or extra permission is shipped.
-
-The self-hosted contract accepts only version, app, kind, name, surface and route. The client allows popup/settings categories, caps events at 20 per minute and 200 per page lifetime, sends one request at a time, times out after two seconds and never retries. It stores only the opt-in boolean, with no IDs, raw error messages or retry queue. The collector must aggregate counts by day, discard request metadata, expire counts after 30 days and errors after 14 days. Deployment and host permission changes require separate approval.
-
-Manifest permissions are limited to:
-
-- `activeTab` and `scripting`, so the popup can activate controls for the current tab when supported.
-- `storage`, so presets, automation toggles, and quality targets can persist in browser extension sync storage.
-- Listed streaming host permissions, so content scripts can run only on supported player sites by default.
-- Optional `http://*/*` and `https://*/*` host access, requested for the current site only when you choose **Enable on this site**.
-
-Custom site access can be reviewed and removed in Settings. Removal unregisters future injections and revokes the optional origin permission. Reload existing tabs to stop already injected scripts. Built-in streaming access remains managed by the browser.
-
-## Quality Approach
-
-The first implementation does not copy or patch Netflix player internals. Higher quality playback is started as diagnostics, a target slider, and account/browser guidance because current high-quality forcing techniques are brittle, browser/DRM dependent, and often rely on patched proprietary player bundles.
-
-See [docs/research.md](docs/research.md) for market notes, licensing notes, and the quality roadmap.
-
-## Code Shape
-
-- `manifest.json` owns the ordered content-script bundle. Optional-site activation reuses that same bundle.
-- `src/shared/defaults.js` owns default setting values.
-- `src/shared/settings.js` owns setting normalisation, migration, numeric clamping, hotkey matching and quality target formatting.
-- `src/shared/quality.js` builds the local browser, codec and Encrypted Media API guidance for the quality panel.
-- `src/shared/site-access.js` lists and removes custom site grants and their script registrations.
-- `src/shared/telemetry.js` and `src/shared/telemetry-config.js` hold the default-disabled anonymous counts client and its owner configuration.
-- `src/shared/ui.css` holds the colour, type and spacing tokens and shared controls for the popup and Settings.
-- `src/content/adapter-common.js` owns shared action factories and selectors.
-- `src/content/adapter-detection.js` owns app and path detection.
-- `src/content/adapters/` holds per-platform action selectors: `netflix.js`, `streaming.js` for Prime Video, Disney+ and Apple TV+, `youtube.js` and `jellyfin.js`. The remaining services use the common actions from `adapter-common.js`.
-- `src/content/platforms.js` is the platform registry that combines hosts, detectors, adapter actions and capabilities.
-- `src/content/media.js` owns active video selection and playback-quality reads.
-- `src/content/automation.js` owns action target lookup, visibility checks and click dispatch.
-- `src/content/playback-mode.js` is the playback mode table. It decides when a YouTube ad may run at ad speed, and when that speed has to be put back.
-- `src/content/speed-toast.js` holds the on-page speed toast stylesheet.
-- `src/content/watch-dash.js` owns the generic runtime loop: platform detection, speed policy, automation orchestration, status and hotkeys.
-- `src/content/youtube-controller.js` owns YouTube-specific content-script behaviour such as ad detection and quality bridge messaging.
-- `src/content/youtube-bridge.js` runs in the page context so it can call YouTube's player quality APIs.
-- `src/popup/` is the toolbar popup, including **Enable on this site**. `src/options/` is the Settings page.
-- `src/background/service-worker.js` migrates stored settings on install or update and forwards extension commands to the active tab.
-- `scripts/` holds the manifest validator, the file size check behind the pre-commit hook and the test suites run by `npm run check`. `test-browser.js` is the only one that needs a dev dependency, `playwright-core`.
-
-## Idea Credits
-
-This is a clean-room MIT extension, but the product shape is informed by existing tools such as Multi Skipper, Video Speed Controller and NflxIntroSkip. The full list, with licence notes, is in [docs/research.md](docs/research.md#idea-credits).
+`npm install` also points Git at `.githooks/`, whose pre-commit hook blocks staged files over 5,000 tokens (bytes / 4). Files already over the limit are listed in `scripts/token-size-baseline.json` and may only shrink.
