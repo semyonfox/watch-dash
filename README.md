@@ -1,13 +1,15 @@
 # WatchDash: Speed Control & Auto Skip
 
-Manifest V3 browser extension. It does four things:
+Manifest V3 browser extension for Chrome, Edge, Brave and Firefox 128+. It does four things:
 
 - **Speed that sticks.** Set a speed once and WatchDash keeps it per site, across episodes and player reloads.
 - **Ad fast-forward.** While YouTube, Prime Video, Disney+, Max, Hulu, Peacock, Paramount+, Crunchyroll, Tubi, Pluto TV or Adult Swim shows an ad, the video plays at 16x (configurable, capped lower where the player stalls), muted. Your speed and sound come back when the ad ends.
-- **Intro, recap and credits skips.** The player's own skip intro, skip recap, next episode and "still watching?" buttons are clicked on Netflix, Prime Video, Disney+, Max, Hulu, Peacock, Paramount+, Apple TV+ and Pluto TV.
+- **Intro, recap and credits skips.** The player's own skip intro, skip recap, next episode and "still watching?" buttons are clicked on Netflix, Prime Video, Disney+, Max, Hulu, Peacock, Paramount+, Apple TV+, Pluto TV and Jellyfin.
 - **SponsorBlock on YouTube.** Opt-in segments (sponsors, intros, outros and more) are skipped by timestamp.
 
 It's meant to replace Multi Skipper, Netflix Speeder and Netflix - higher quality. Those three ship the same data-collection SDK, which uses your logged-in session to pull your name, email and viewing history from each service and upload it. The two Netflix ones do this by default. Multi Skipper holds its features back until you agree to "share anonymous viewing insights". WatchDash has no server and sends nothing except the optional SponsorBlock lookup.
+
+The popup also has speed presets, a per-site off switch, the resolution the browser is decoding with its dropped frames, rebindable page hotkeys and a YouTube quality ceiling. Settings saved by v1 carry over on update, including custom sites, disabled sites, per-site speeds and hotkey bindings.
 
 v1 tried to cover 15 streaming platforms by polling the page and clicking whatever looked like a button. Every site redesign broke it, and every fix added another heuristic. v2 reacts to the video element's own events and claims less. The v1 docs and audits are in [docs/archive/v1](docs/archive/v1).
 
@@ -29,6 +31,10 @@ Ads on every site go through the same path. A site module reports whether an ad 
 
 `src/content/skips.js` is a table of sites. Each entry lists the buttons to click and the markers that mean an ad is on screen. Checks run off a coalesced `MutationObserver` plus `timeupdate`, so prompts that show while paused still get answered. Sites whose buttons live in shadow roots (Disney+, Apple TV+) also get a 1-second check while the tab is visible. These players publish no timestamps, so this table is the part of WatchDash most likely to break after a site redesign. Many of the selectors come from Multi Skipper (MIT, copyright 2020 Pavel Bucka).
 
+Jellyfin is self-hosted, so the skips table finds it by the app's own `application-name` meta tag rather than a hostname. It works on localhost out of the box and on any other address after **Enable on this site**.
+
+The **YouTube quality ceiling** is applied by `src/content/youtube-quality.js`, which runs in the page's main world because YouTube's player API isn't reachable from a content script. It picks the best level at or below the ceiling when a video loads. `youtube.js` hands it the setting through a `data-watch-dash-quality` attribute on `<html>`.
+
 **Netflix: pin top bitrate** is off by default. It opens Netflix's hidden stream menu (Ctrl+Alt+Shift+S) once per video and picks the highest bitrate offered. It can't add resolutions the browser isn't licensed for: Chromium on Linux stays at 720p.
 
 ## Hotkeys
@@ -39,11 +45,11 @@ On a page with a visible video, while not typing:
 - `-` slower
 - `\` reset to 1x
 
-Browser-level shortcuts (`Alt+.` and `Alt+,` by default) can be changed at `chrome://extensions/shortcuts`.
+Rebind or turn off each one under **General** in the popup. Bindings with Alt record the physical key, so they work on any layout. Browser-level shortcuts (`Alt+.` and `Alt+,` by default) can be changed at `chrome://extensions/shortcuts`.
 
 ## Sites
 
-Speed control runs on Netflix, Prime Video/Amazon, Disney+, Max, Hulu, Apple TV+, Peacock, Paramount+, YouTube, Crunchyroll, Tubi, The Roku Channel, Pluto TV, Adult Swim and localhost. On any other site, click **Enable on This Site** in the popup. That grants access to that one origin and registers the speed core there.
+Speed control runs on Netflix, Prime Video/Amazon, Disney+, Max, Hulu, Apple TV+, Peacock, Paramount+, YouTube, Crunchyroll, Tubi, The Roku Channel, Pluto TV, Adult Swim and localhost. On any other site, click **Enable on this site** in the popup. That grants access to that one origin and registers the speed core and skips table there. **Remove access to this site** takes it away again. **Off on this site** stops WatchDash on any site without removing access.
 
 ## Privacy
 
@@ -62,7 +68,11 @@ The popup's readout font is [Martian Mono](https://github.com/evilmartians/mono)
 ## Check
 
 ```sh
+npm install
+npx playwright-core install chromium-headless-shell
 npm run check
 ```
 
-This validates the manifest and file references, then runs the unit tests. The tests run the real content scripts inside a fake page in Node, so speed handling, ad handling and segment skipping are exercised through media events. There's no build step: the files in this folder are the extension.
+`npm run check` validates the manifest and file references, enforces the file size and comment baselines, then runs two suites. `scripts/test-unit.js` runs the real content scripts inside a fake page in Node, so speed handling, ad handling and segment skipping are exercised through media events. `scripts/test-browser.js` runs them in headless Chromium against real video elements, for behaviour a fake page can't prove, such as YouTube's skip button and players that reset speed after a seek. There's no build step: the files in this folder are the extension.
+
+`npm install` also points Git at `.githooks/`, whose pre-commit hook blocks staged files over 5,000 tokens (bytes / 4). Files already over the limit are listed in `scripts/token-size-baseline.json` and may only shrink.

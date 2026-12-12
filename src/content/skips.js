@@ -146,6 +146,21 @@
       adMaxRate: 8,
     },
     {
+      name: "Jellyfin",
+      // self-hosted on any address, so the app's own markup identifies it.
+      // selectors come from WatchDash v1's jellyfin adapter
+      detect: () =>
+        Boolean(document.querySelector("meta[name='application-name'][content*='Jellyfin' i]")),
+      buttons: [
+        { kind: "intro", selector: ".btnSkipIntro, button[title*='Skip Intro' i]" },
+        { kind: "recap", selector: ".btnSkipRecap, button[title*='Skip Recap' i]" },
+        { kind: "next", selector: ".btnSkipCredits, button[title*='Skip Credits' i]" },
+        // not .btnNextTrack, which sits in the player controls the whole episode
+        { kind: "next", selector: ".upNextDialog .btnStartNow" },
+      ],
+      ads: [],
+    },
+    {
       name: "Adult Swim",
       hosts: ["adultswim.com"],
       buttons: [],
@@ -155,7 +170,9 @@
 
   const host = location.hostname;
   const site = sites.find((candidate) =>
-    candidate.hosts.some((name) => host === name || host.endsWith(`.${name}`)),
+    candidate.detect
+      ? candidate.detect()
+      : candidate.hosts.some((name) => host === name || host.endsWith(`.${name}`)),
   );
 
   if (!site) {

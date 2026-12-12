@@ -1,6 +1,6 @@
 (function watchDashPopup() {
   const settingsTools = globalThis.WatchDashSettings;
-  const siteScriptFiles = ["src/shared/settings.js", "src/content/core.js"];
+  const presets = [1, 1.25, 1.5, 2, 3];
   const categoryLabels = {
     sponsor: "Sponsor",
     selfpromo: "Self-promo",
@@ -22,6 +22,12 @@
     increase: document.getElementById("increase"),
     scrub: document.getElementById("scrub"),
     enableSite: document.getElementById("enableSite"),
+    removeSite: document.getElementById("removeSite"),
+    disableSite: document.getElementById("disableSite"),
+    presets: document.getElementById("presets"),
+    keyHints: document.getElementById("keyHints"),
+    diagnostics: document.getElementById("diagnostics"),
+    bindButtons: Array.from(document.querySelectorAll("[data-hotkey]")),
     categories: document.getElementById("categories"),
     settingInputs: Array.from(document.querySelectorAll("[data-setting]")),
   };
@@ -29,9 +35,11 @@
   let settings = settingsTools.normalize();
   let activeTab = null;
   let status = null;
+  let capturing = null;
 
   async function init() {
     renderCategories();
+    renderPresets();
     bindEvents();
 
     const [stored, tabs] = await Promise.all([
@@ -42,7 +50,18 @@
     activeTab = tabs[0] || null;
 
     renderSettings();
-    await refreshStatus();
+    await Promise.all([refreshStatus(), renderSiteAccess()]);
+  }
+
+  function renderPresets() {
+    for (const rate of presets) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `${rate}x`;
+      button.dataset.rate = String(rate);
+      button.addEventListener("click", () => setSpeed(rate));
+      elements.presets.append(button);
+    }
   }
 
   function renderCategories() {
@@ -59,7 +78,8 @@
   function bindEvents() {
     for (const input of elements.settingInputs) {
       input.addEventListener("change", () => {
-        const value = input.type === "checkbox" ? input.checked : Number(input.value);
+        const value =
+          input.type === "checkbox" ? input.checked : input.type === "number" ? Number(input.value) : input.value;
         updateSettings({ [input.dataset.setting]: value });
       });
     }
@@ -79,6 +99,49 @@
     elements.scrub.addEventListener("change", () => setSpeed(Number(elements.scrub.value)));
 
     elements.enableSite.addEventListener("click", enableSite);
+    elements.removeSite.addEventListener("click", removeSite);
+
+    elements.disableSite.addEventListener("change", () => {
+      const site = activeSite();
+      if (!site) {
+        return;
+      }
+      const others = settings.disabledSites.filter((host) => host !== site);
+      updateSettings({ disabledSites: elements.disableSite.checked ? [...others, site] : others });
+    });
+
+    for (const button of elements.bindButtons) {
+      button.addEventListener("click", () => {
+        capturing = capturing === button.dataset.hotkey ? null : button.dataset.hotkey;
+        renderSettings();
+      });
+    }
+
+    // capture phase so the bind button's own keyboard activation never fires
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (!capturing || ["Shift", "Alt", "Control", "Meta", "AltGraph", "Tab"].includes(event.key)) {
+          return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+        const setting = capturing;
+        capturing = null;
+
+        if (event.key === "Escape") {
+          renderSettings();
+        } else if (event.key === "Backspace" || event.key === "Delete") {
+          updateSettings({ [setting]: "" });
+        } else if (!event.ctrlKey && !event.metaKey) {
+          updateSettings({ [setting]: settingsTools.hotkeyFromEvent(event) });
+        } else {
+          renderSettings();
+        }
+      },
+      true,
+    );
   }
 
   async function updateSettings(partial) {
@@ -103,6 +166,19 @@
     }
 
     elements.categories.disabled = !settings.sponsorBlock;
+
+    for (const button of elements.bindButtons) {
+      const listening = capturing === button.dataset.hotkey;
+      button.textContent = listening ? "Press a key" : settingsTools.describeHotkey(settings[button.dataset.hotkey]);
+      button.setAttribute("aria-pressed", String(listening));
+    }
+
+    const hints = ["increaseKey", "decreaseKey", "resetKey"].map((key) => settingsTools.describeHotkey(settings[key]));
+    elements.keyHints.replaceChildren(
+      ...hints.map((hint) => Object.assign(document.createElement("kbd"), { textContent: hint })),
+    );
+    elements.keyHints.hidden = !settings.hotkeys;
+    elements.keyHints.setAttribute("aria-label", `Hotkeys: ${hints[0]} faster, ${hints[1]} slower, ${hints[2]} reset`);
     elements.adBadge.textContent = `Ad \u25b8\u25b8 ${settings.adSpeed}x`;
   }
 
@@ -147,7 +223,20 @@
     }
 
     const videos = status.videoCount === 1 ? "1 video" : `${status.videoCount} videos`;
-    elements.platform.textContent = status.enabled ? `${status.platform} · ${videos}` : "Off";
+    elements.platform.textContent = status.siteDisabled
+      ? "Off on this site"
+      : status.enabled
+        ? `${status.platform} · ${videos}`
+        : "Off";
+    elements.disableSite.checked = Boolean(status.siteDisabled);
+
+    const dropped = typeof status.droppedFrames === "number" ? ` · ${status.droppedFrames} dropped frames` : "";
+    elements.diagnostics.textContent = status.resolution ? `Decoding ${status.resolution}${dropped}` : "";
+    elements.diagnostics.hidden = !status.resolution;
+
+    for (const button of elements.presets.children) {
+      button.setAttribute("aria-pressed", String(Math.abs(Number(button.dataset.rate) - status.rate) < 0.001));
+    }
     elements.host.textContent = status.host;
     elements.adBadge.hidden = !status.adActive;
     elements.scrub.value = String(status.rate);
@@ -160,6 +249,14 @@
     const fill = ((Math.min(max, Math.max(min, rate)) - min) / (max - min)) * 100;
     elements.speedValue.textContent = rate.toFixed(2);
     elements.scrub.parentElement.style.setProperty("--fill", `${fill}%`);
+  }
+
+  function activeSite() {
+    try {
+      return settingsTools.siteKey(new URL(activeTab.url).hostname);
+    } catch {
+      return null;
+    }
   }
 
   function siteMatchPattern() {
@@ -187,16 +284,46 @@
       }
 
       const id = `site:${pattern}`;
+      const files = [...settingsTools.siteScriptFiles];
       await chrome.scripting.unregisterContentScripts({ ids: [id] }).catch(() => {});
       await chrome.scripting.registerContentScripts([
-        { id, matches: [pattern], js: siteScriptFiles, runAt: "document_idle", persistAcrossSessions: true },
+        { id, matches: [pattern], js: files, runAt: "document_idle", persistAcrossSessions: true },
       ]);
-      await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files: siteScriptFiles });
-      await refreshStatus();
+      await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files });
+      await Promise.all([refreshStatus(), renderSiteAccess()]);
     } catch (error) {
       console.warn("WatchDash could not enable this site:", error);
     } finally {
       elements.enableSite.disabled = false;
+    }
+  }
+
+  // only sites granted through "Enable on this site" can be removed here. the
+  // built-in streaming sites are manifest permissions the browser manages
+  async function renderSiteAccess() {
+    const pattern = siteMatchPattern();
+    const [registered] = pattern
+      ? await chrome.scripting.getRegisteredContentScripts({ ids: [`site:${pattern}`] }).catch(() => [])
+      : [];
+    elements.removeSite.hidden = !registered;
+  }
+
+  async function removeSite() {
+    const pattern = siteMatchPattern();
+    if (!pattern) {
+      return;
+    }
+
+    elements.removeSite.disabled = true;
+    try {
+      await chrome.scripting.unregisterContentScripts({ ids: [`site:${pattern}`] });
+      await chrome.permissions.remove({ origins: [pattern] });
+      // scripts already in the tab keep running until it reloads
+      await chrome.tabs.reload(activeTab.id);
+      window.close();
+    } catch (error) {
+      console.warn("WatchDash could not remove this site:", error);
+      elements.removeSite.disabled = false;
     }
   }
 

@@ -39,7 +39,7 @@ The original working name, Stream Pilot, was dropped after finding multiple exis
 
 ## Product Direction
 
-The useful niche is not "another Netflix-only button clicker"; it is a privacy-respecting streaming control layer with platform adapters:
+The useful niche is not "another Netflix-only button clicker". It is a privacy-respecting streaming control layer with platform adapters:
 
 - Base controls: speed, hotkeys, presets, per-site settings, per-tab status.
 - Autopilot: intros, recaps, credits, next episode after the active video is ended or a platform-specific end-card next button is rendered near the end of playback, continue playing.
@@ -64,17 +64,16 @@ These projects shaped the roadmap. This repo does not copy their code unless the
 
 ## Feature Backlog
 
-- Per-platform permissions and adapter activation.
+Shipped since this note was first written: per-site and per-platform speed memory with turned-off sites (#39), customisable page hotkeys (#40), per-action delay and cooldown (#41), the local quality guidance panel (#42) and custom site permission management (#43).
+
+Still open ideas, none of them scheduled:
+
 - Configurable selector packs with import/export.
-- Per-site speed memory and blacklist.
 - Fullscreen on play, double-click fullscreen, scroll volume.
-- Skip delay and cooldown controls.
-- Quality panel:
-  - Browser/OS capability summary.
-  - Netflix current decoded resolution and dropped frame counter.
-  - Links to Netflix playback settings and diagnostics overlay instructions.
-  - Optional Edge/Windows HEVC and DRM checklist.
-- Optional ratings module is a later idea, but it needs a third-party API key and privacy review.
+- Optional Edge/Windows HEVC and DRM checklist beyond the current quality guidance.
+- Netflix diagnostics overlay instructions. The playback settings link shipped but the overlay how-to did not.
+- Per-platform permissions. Built-in streaming hosts are still all granted at install. Only custom sites are opt-in.
+- Optional ratings module. It needs a third-party API key and a privacy review.
 
 ## Licensing Decision
 

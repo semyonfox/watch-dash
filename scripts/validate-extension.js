@@ -39,9 +39,10 @@ for (const [index, entry] of manifest.content_scripts.entries()) {
   }
 }
 
-// platform scripts lean on the core, so it has to be injected everywhere they are
+// platform scripts lean on the core, so it has to be injected everywhere they
+// are. main world scripts get a separate global scope and stand alone
 const [coreEntry, ...platformEntries] = manifest.content_scripts;
-for (const entry of platformEntries) {
+for (const entry of platformEntries.filter((candidate) => candidate.world !== "MAIN")) {
   for (const match of entry.matches) {
     if (!coreEntry.matches.includes(match)) {
       errors.push(`${match} gets ${entry.js.join(", ")} without the core bundle`);
@@ -49,11 +50,12 @@ for (const entry of platformEntries) {
   }
 }
 
-// the popup registers the same core bundle for sites the user enables
-const popupSource = fs.readFileSync(path.join(root, "src/popup/popup.js"), "utf8");
-const siteFiles = popupSource.match(/siteScriptFiles = (\[[^\]]*\])/);
-if (!siteFiles || JSON.stringify(JSON.parse(siteFiles[1])) !== JSON.stringify(coreEntry.js)) {
-  errors.push("popup siteScriptFiles must match the core content script bundle");
+// sites the user enables get the core bundle plus the skips table, whose
+// self-hosted entries (jellyfin) detect themselves on any address
+const { siteScriptFiles } = require("../src/shared/settings.js");
+const expectedSiteFiles = [...coreEntry.js, "src/content/skips.js"];
+if (JSON.stringify(siteScriptFiles) !== JSON.stringify(expectedSiteFiles)) {
+  errors.push(`siteScriptFiles must be ${JSON.stringify(expectedSiteFiles)}`);
 }
 
 const workerDir = path.dirname(manifest.background.service_worker);

@@ -25,6 +25,7 @@ function createPage({
   youtube = false,
   skips = false,
   segments = [],
+  markup = {},
 } = {}) {
   const listeners = {};
   const keyListeners = [];
@@ -37,7 +38,7 @@ function createPage({
   const classes = new Set();
   const videos = [];
   let adSkipButton = null;
-  const elements = {};
+  const elements = { ...markup };
   const timers = [];
 
   const player = {
@@ -106,13 +107,14 @@ function createPage({
     },
     document: {
       fullscreenElement: null,
-      documentElement: { append(element) { element.parentNode = this; } },
+      documentElement: { dataset: {}, append(element) { element.parentNode = this; } },
       addEventListener(type, listener) {
         (listeners[type] ||= []).push(listener);
       },
       body: {},
       visibilityState: "visible",
       querySelectorAll: (selector) => (selector === "video" ? videos : elements[selector] || []),
+      querySelector: (selector) => (elements[selector] || [])[0] || null,
       getElementById: (id) => (id === "movie_player" && youtube ? player : null),
       createElement: () => ({
         attachShadow: () => ({ innerHTML: "", querySelector: () => toastDiv }),
@@ -253,13 +255,16 @@ function createPage({
       }
       return response;
     },
-    key(key, target = { closest: () => null, isContentEditable: false }) {
+    key(key, target = { closest: () => null, isContentEditable: false }, modifiers = {}) {
       const event = {
         key,
+        code: "",
         defaultPrevented: false,
         ctrlKey: false,
         metaKey: false,
         altKey: false,
+        shiftKey: false,
+        ...modifiers,
         composedPath: () => [target],
         preventDefault() {
           this.defaultPrevented = true;
@@ -287,6 +292,46 @@ test("normalize rejects coerced values and unknown categories", () => {
   assert.equal(settings.speedStep, settingsTools.defaults.speedStep);
   assert.deepEqual(settings.sponsorBlockCategories, ["sponsor", "intro"]);
   assert.deepEqual(settingsTools.normalize(null), settingsTools.normalize({}));
+});
+
+test("v1 settings carry over under their old names", () => {
+  const settings = settingsTools.normalize({
+    targetSpeed: 1.5,
+    youtubeAdSpeedup: false,
+    skipIntros: false,
+    continuePlaying: false,
+    increaseHotkey: "Alt+code:BracketRight",
+    disabledOrigins: ["https://www.netflix.com", "not an origin"],
+    youtubeQualityControls: true,
+    qualityTargetHeight: 1080,
+  });
+
+  assert.equal(settings.defaultSpeed, 1.5);
+  assert.equal(settings.adSpeedup, false);
+  assert.equal(settings.skipIntro, false);
+  assert.equal(settings.skipStillHere, false);
+  assert.equal(settings.increaseKey, "Alt+code:BracketRight");
+  assert.deepEqual(settings.disabledSites, ["netflix.com"]);
+  assert.equal(settings.youtubeQuality, "1080");
+  assert.equal(settingsTools.normalize({ skipIntro: true, skipIntros: false }).skipIntro, true, "v2 names win");
+});
+
+test("a site switched off is left alone while others keep working", async () => {
+  const page = createPage({ siteSpeeds: { "youtube.com": 2 }, stored: { disabledSites: ["youtube.com"] } });
+  const video = page.addVideo();
+  await page.settle();
+  page.fire(video, "play");
+  await page.settle();
+
+  assert.equal(video.playbackRate, 1);
+  assert.equal(page.key("+").defaultPrevented, false);
+  const status = page.message({ type: "watch-dash:status" });
+  assert.equal(status.siteDisabled, true);
+  assert.equal(status.enabled, false);
+
+  page.changeSettings({ disabledSites: [] });
+  await page.settle();
+  assert.equal(video.playbackRate, 2);
 });
 
 test("remembered site speed applies when a video starts", async () => {
@@ -378,6 +423,20 @@ test("hotkeys step the speed and save it for the site", async () => {
   assert.equal(event.defaultPrevented, true);
   assert.equal(video.playbackRate, 1.1);
   assert.equal(page.local[settingsTools.siteSpeedsKey]["youtube.com"], 1.1);
+});
+
+test("hotkeys follow custom bindings", async () => {
+  const page = createPage({ stored: { increaseKey: "Alt+code:BracketRight", resetKey: "" } });
+  const video = page.addVideo();
+  await page.settle();
+
+  assert.equal(page.key("+").defaultPrevented, false, "the old default is unbound");
+  assert.equal(page.key("=").defaultPrevented, false, "and so is its alias");
+  page.key("]", undefined, { altKey: true, code: "BracketRight" });
+  await page.settle();
+  assert.equal(video.playbackRate, 1.1);
+
+  assert.equal(page.key("\\").defaultPrevented, false, "a cleared binding is off");
 });
 
 test("hotkeys are ignored while typing", async () => {
@@ -637,6 +696,19 @@ test("streaming ads run at the site's capped speed, muted, then restore", async 
   assert.equal(video.playbackRate, 1.5);
   assert.equal(video.muted, false);
   assert.equal(adVideo.muted, false);
+});
+
+test("jellyfin is found by its own markup on any address", async () => {
+  const meta = "meta[name='application-name'][content*='Jellyfin' i]";
+  const page = createPage({ host: "localhost", skips: true, markup: { [meta]: [{}] } });
+  page.addVideo();
+  const intro = page.addElement(".btnSkipIntro, button[title*='Skip Intro' i]");
+
+  await page.check();
+
+  assert.equal(intro.clicks, 1);
+  assert.equal(page.message({ type: "watch-dash:status" }).platform, "Jellyfin");
+  assert.equal(createPage({ host: "localhost", skips: true }).message({ type: "watch-dash:status" }).platform, "HTML5 video");
 });
 
 test("hidden ad markers are ignored", async () => {

@@ -208,8 +208,17 @@
     true,
   );
 
+  // youtube-quality.js runs in the page and reads the target from here
+  function publishQuality() {
+    const settings = core.getSettings();
+    document.documentElement.dataset.watchDashQuality =
+      settings.enabled && settings.youtubeQuality !== "auto" ? settings.youtubeQuality : "";
+  }
+
   core.onSettings(loadSegments);
+  core.onSettings(publishQuality);
 
   watchPlayer();
   loadSegments();
+  publishQuality();
 })(globalThis);

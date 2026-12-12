@@ -36,13 +36,20 @@
             <span>.5</span><span>1</span><span>1.5</span><span>2</span><span>2.5</span><span>3</span>
           </div>
         </div>
+        <div id="presets" class="chips presets" role="group" aria-label="Speed presets"></div>
         <p class="caption">
           <span>Speed on <strong id="host"></strong></span>
-          <span class="keys" aria-label="Hotkeys: plus faster, minus slower, backslash reset"><kbd>+</kbd><kbd>&minus;</kbd><kbd>\</kbd></span>
+          <span id="keyHints" class="keys"></span>
         </p>
+        <p id="diagnostics" class="fine diagnostics"></p>
+        <label class="row site-row">
+          <span>Off on this site</span>
+          <input id="disableSite" class="switch" type="checkbox">
+        </label>
       </section>
 
       <button id="enableSite" class="enable" type="button" hidden>Enable on this site</button>
+      <button id="removeSite" class="unlink" type="button" hidden>Remove access to this site</button>
 
       <section class="strip" aria-labelledby="adsHeading">
         <h2 id="adsHeading"><span class="ch">01</span>Ads</h2>
@@ -88,6 +95,17 @@
       <section class="strip" aria-labelledby="youtubeHeading">
         <h2 id="youtubeHeading"><span class="ch">03</span>YouTube</h2>
         <label class="row">
+          <span>Quality ceiling</span>
+          <select class="num" data-setting="youtubeQuality">
+            <option value="auto">Auto</option>
+            <option value="2160">2160p</option>
+            <option value="1440">1440p</option>
+            <option value="1080">1080p</option>
+            <option value="720">720p</option>
+            <option value="480">480p</option>
+          </select>
+        </label>
+        <label class="row">
           <span>SponsorBlock skips</span>
           <input class="switch" data-setting="sponsorBlock" type="checkbox">
         </label>
@@ -107,6 +125,19 @@
           <span>Remember speed per site</span>
           <input class="switch" data-setting="rememberSiteSpeed" type="checkbox">
         </label>
+        <div class="row">
+          <span>Faster</span>
+          <button class="bind" type="button" data-hotkey="increaseKey"></button>
+        </div>
+        <div class="row">
+          <span>Slower</span>
+          <button class="bind" type="button" data-hotkey="decreaseKey"></button>
+        </div>
+        <div class="row">
+          <span>Reset to 1x</span>
+          <button class="bind" type="button" data-hotkey="resetKey"></button>
+        </div>
+        <p class="fine">Click a key, then press the new one. Backspace turns it off, Esc cancels.</p>
         <label class="row">
           <span>Default speed</span>
           <input class="num" data-setting="defaultSpeed" type="number" min="0.25" max="16" step="0.05">

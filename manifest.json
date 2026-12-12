@@ -137,6 +137,16 @@
     },
     {
       "matches": [
+        "*://*.youtube.com/*"
+      ],
+      "js": [
+        "src/content/youtube-quality.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
         "*://*.netflix.com/*",
         "*://*.primevideo.com/*",
         "*://*.amazon.com/*",
@@ -164,7 +174,11 @@
         "*://*.tubi.tv/*",
         "*://*.tubitv.com/*",
         "*://*.pluto.tv/*",
-        "*://*.adultswim.com/*"
+        "*://*.adultswim.com/*",
+        "http://localhost/*",
+        "https://localhost/*",
+        "http://127.0.0.1/*",
+        "https://127.0.0.1/*"
       ],
       "js": [
         "src/content/skips.js"

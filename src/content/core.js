@@ -13,19 +13,21 @@
   const conflictForgiveMs = 10000;
   const toastMs = 1200;
   const commands = ["increase-speed", "decrease-speed", "reset-speed", "toggle-enabled"];
-  const hotkeyCommands = {
-    "+": "increase-speed",
-    "=": "increase-speed",
-    "-": "decrease-speed",
-    "\\": "reset-speed",
-  };
+  const hotkeyCommands = [
+    ["increaseKey", "increase-speed"],
+    ["decreaseKey", "decrease-speed"],
+    ["resetKey", "reset-speed"],
+  ];
 
-  const host = location.hostname.replace(/^www\./, "");
+  const host = settingsTools.siteKey(location.hostname);
   const videoStates = new WeakMap();
   const settingsListeners = [];
   const mutedByUs = new Set();
 
-  let settings = settingsTools.normalize();
+  // storedSettings is what the popup saved, settings is what applies on this
+  // site, which differs when the site is switched off
+  let storedSettings = settingsTools.normalize();
+  let settings = storedSettings;
   let desiredRate = settings.defaultSpeed;
   let overrideRate = null;
   let adShowing = false;
@@ -213,7 +215,7 @@
     } else if (command === "reset-speed") {
       setSpeed(1);
     } else if (command === "toggle-enabled") {
-      const next = settingsTools.normalize({ ...settings, enabled: !settings.enabled });
+      const next = settingsTools.normalize({ ...storedSettings, enabled: !storedSettings.enabled });
       chrome.storage.sync.set({ [settingsTools.storageKey]: next }).catch(() => {});
       toast(next.enabled ? "WatchDash on" : "WatchDash off");
     }
@@ -236,7 +238,7 @@
         chrome.storage.sync.get(settingsTools.storageKey),
         chrome.storage.local.get(settingsTools.siteSpeedsKey),
       ]);
-      settings = settingsTools.normalize(synced[settingsTools.storageKey]);
+      useSettings(synced[settingsTools.storageKey]);
       const speeds = local[settingsTools.siteSpeedsKey];
       const remembered =
         settings.rememberSiteSpeed && isPlainObject(speeds) ? speeds[host] : undefined;
@@ -247,6 +249,15 @@
 
     applyAd();
     notifySettings();
+  }
+
+  function useSettings(value) {
+    storedSettings = settingsTools.normalize(value);
+    settings = siteDisabled() ? { ...storedSettings, enabled: false } : storedSettings;
+  }
+
+  function siteDisabled() {
+    return storedSettings.disabledSites.includes(host);
   }
 
   function isPlainObject(value) {
@@ -268,16 +279,22 @@
       !settings.enabled ||
       !settings.hotkeys ||
       event.defaultPrevented ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
+      event.isComposing ||
+      (event.getModifierState && event.getModifierState("AltGraph")) ||
       isTyping(event) ||
       !hasVisibleVideo()
     ) {
       return;
     }
 
-    const command = hotkeyCommands[event.key];
+    const match = hotkeyCommands.find(([setting]) => settingsTools.matchesHotkey(event, settings[setting]));
+    // "=" is the unshifted "+" key, so the default binding takes both
+    const command = match
+      ? match[1]
+      : settings.increaseKey === settingsTools.defaults.increaseKey && event.key === "=" && !event.altKey
+        ? "increase-speed"
+        : null;
+
     if (!command) {
       return;
     }
@@ -354,9 +371,29 @@
       host,
       platform,
       enabled: settings.enabled,
+      siteDisabled: siteDisabled(),
       rate: desiredRate,
       adActive: overrideRate !== null,
       videoCount: listVideos().length,
+      ...playbackQuality(),
+    };
+  }
+
+  // what the browser actually decodes, which is the honest answer to "am I
+  // getting HD" since no site lets an extension force its stream quality
+  function playbackQuality() {
+    const video = listVideos()
+      .filter((candidate) => candidate.videoWidth > 0)
+      .sort((a, b) => b.videoWidth * b.videoHeight - a.videoWidth * a.videoHeight)[0];
+
+    if (!video) {
+      return { resolution: null, droppedFrames: null };
+    }
+
+    const quality = typeof video.getVideoPlaybackQuality === "function" ? video.getVideoPlaybackQuality() : null;
+    return {
+      resolution: `${video.videoWidth}x${video.videoHeight}`,
+      droppedFrames: quality ? quality.droppedVideoFrames : null,
     };
   }
 
@@ -419,7 +456,7 @@
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "sync" && changes[settingsTools.storageKey]) {
-      settings = settingsTools.normalize(changes[settingsTools.storageKey].newValue);
+      useSettings(changes[settingsTools.storageKey].newValue);
       applyAd();
       notifySettings();
     }
