@@ -1,45 +1,36 @@
-importScripts("../shared/defaults.js", "../shared/settings.js");
+// chrome runs this as a service worker; firefox has no worker support for
+// extensions and loads the same files as background.scripts instead
+if (typeof importScripts === "function") {
+  importScripts("../shared/settings.js", "sponsorblock.js");
+}
 
-const defaults = globalThis.WatchDashDefaults;
 const settingsTools = globalThis.WatchDashSettings;
+const sponsorBlock = globalThis.WatchDashSponsorBlock;
 
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.storage.sync.get([defaults.storageKey], (result) => {
-    if (chrome.runtime.lastError) {
-      console.warn("WatchDash could not load settings:", chrome.runtime.lastError.message);
-      return;
-    }
+chrome.commands.onCommand.addListener(async (command) => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !tab.id) {
+    return;
+  }
 
-    const storedSettings = result[defaults.storageKey];
-
-    if (settingsTools.needsStorageMigration(storedSettings)) {
-      chrome.storage.sync.set({
-        [defaults.storageKey]: settingsTools.toStorageValue(storedSettings)
-      }, () => {
-        if (chrome.runtime.lastError) {
-          console.warn("WatchDash could not initialize settings:", chrome.runtime.lastError.message);
-        }
-      });
-    }
-  });
+  // most tabs have no content script, so a missing receiver is expected
+  chrome.tabs.sendMessage(tab.id, { type: "watch-dash:command", command }).catch(() => {});
 });
 
-chrome.commands.onCommand.addListener((command) => {
-  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    const tab = tabs[0];
-    if (!tab || !tab.id) {
-      return;
-    }
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || !message || message.type !== "watch-dash:sponsorblock") {
+    return false;
+  }
 
-    chrome.tabs.sendMessage(tab.id, {
-      type: "watch-dash:command",
-      command
-    }, () => {
-      // Most tabs do not have the content script. Reading lastError suppresses
-      // expected "receiving end does not exist" noise for global commands.
-      if (chrome.runtime.lastError) {
-        return;
-      }
-    });
-  });
+  // categories come from a content script, so only known ones reach the request
+  const categories = Array.isArray(message.categories)
+    ? settingsTools.sponsorBlockCategories.filter((category) => message.categories.includes(category))
+    : [];
+
+  sponsorBlock
+    .fetchSegments(String(message.videoId), categories)
+    .then((segments) => sendResponse({ segments }))
+    .catch(() => sendResponse({ segments: [] }));
+
+  return true;
 });

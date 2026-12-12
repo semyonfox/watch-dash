@@ -1,0 +1,542 @@
+diff --git a/README.md b/README.md
+index eaa5cea..67f204a 100644
+--- a/README.md
++++ b/README.md
+@@ -14,6 +14,7 @@ Manifest V3 browser extension for streaming playback utilities across the major
+ - Platform coverage:
+   - Full adapter detection and speed controls on Netflix, Prime Video/Amazon, Disney+, HBO Max/Max, Hulu, Apple TV+, Peacock, Paramount+, YouTube, Crunchyroll, Tubi, The Roku Channel, Pluto TV, and local Jellyfin.
+   - Jellyfin is detected by app signals on localhost or 127.0.0.1 `/web/` or `/jellyfin/` routes.
++  - On other sites, use **Enable on This Site** in the popup. Once access is granted, WatchDash controls an HTML5 video there. Its skip buttons remain limited to known platform adapters. Remote Jellyfin pages use their adapter when the app shell is detected.
+ - Platform-specific popup controls:
+   - YouTube exposes quality, ad skip, and ad speed controls.
+   - Other services only show the automation toggles their adapter can use.
+@@ -63,14 +64,14 @@ No build step is required. The files in this directory are the extension.
+ 
+ ## Privacy and Permissions
+ 
+-WatchDash runs entirely in the browser extension context. It does not send browsing history, video metadata, playback status, or settings to a remote server.
++WatchDash has no application server and does not send browsing history, video metadata, or playback status to one. Settings use the browser's sync storage, which may sync them through the browser provider when sync is enabled.
+ 
+ Manifest permissions are limited to:
+ 
+ - `activeTab` and `scripting`, so the popup can activate controls for the current tab when supported.
+-- `storage`, so presets, automation toggles, and quality targets can persist locally in browser extension storage.
++- `storage`, so presets, automation toggles, and quality targets can persist in browser extension sync storage.
+ - Listed streaming host permissions, so content scripts can run only on supported player sites by default.
+-- Optional `http://*/*` and `https://*/*` host access, reserved for user-enabled generic HTML5 video sites instead of being active by default.
++- Optional `http://*/*` and `https://*/*` host access, requested for the current site only when you choose **Enable on This Site**.
+ 
+ ## Quality Approach
+ 
+diff --git a/scripts/test-unit.js b/scripts/test-unit.js
+index 6ef4321..d7c57bc 100644
+--- a/scripts/test-unit.js
++++ b/scripts/test-unit.js
+@@ -544,6 +544,260 @@ function testContentSchedulerCoalescesMutationsAndScopesObserver() {
+   assert.strictEqual(timeouts[0].delay, 250);
+ }
+ 
++function testOptionalSiteDetectionOnlyOnUnregisteredHosts() {
++  function statusFor(host, platform) {
++    let onMessage;
++    const video = {
++      playbackRate: 1,
++      defaultPlaybackRate: 1,
++      paused: false,
++      ended: false,
++      duration: 600,
++      currentTime: 30,
++      getBoundingClientRect() {
++        return { width: 1280, height: 720 };
++      },
++    };
++    const context = loadScripts(
++      [
++        "src/shared/defaults.js",
++        "src/shared/settings.js",
++        "src/content/watch-dash.js",
++      ],
++      {
++        location: {
++          hostname: host,
++          pathname: "/watch",
++          href: `https://${host}/watch`,
++        },
++        chrome: {
++          runtime: {
++            id: "test-extension",
++            lastError: null,
++            onMessage: {
++              addListener(listener) {
++                onMessage = listener;
++              },
++            },
++          },
++          storage: {
++            sync: {
++              get(keys, callback) {
++                callback({ watchDashSettings: { targetSpeed: 1.5 } });
++              },
++              set() {},
++            },
++            onChanged: { addListener() {} },
++          },
++        },
++        document: {
++          addEventListener() {},
++          documentElement: {},
++          visibilityState: "visible",
++        },
++        window: {
++          addEventListener() {},
++          setTimeout() { return 1; },
++          clearTimeout() {},
++          setInterval() {},
++        },
++        MutationObserver: class {
++          observe() {}
++        },
++        WatchDashMedia: {
++          findActiveVideo() { return video; },
++          listVideos() { return [video]; },
++          getPlaybackQuality() { return null; },
++        },
++        WatchDashAutomation: {},
++        WatchDashPlatforms: [platform],
++      },
++    );
++    let response;
++    onMessage(
++      { type: "watch-dash:get-status" },
++      { id: context.chrome.runtime.id },
++      (value) => { response = value; },
++    );
++    return { status: response.status, rate: video.playbackRate };
++  }
++
++  const registered = {
++    id: "registered",
++    label: "Registered",
++    hostPatterns: ["stream.test"],
++    detect() { return false; },
++    actions: [],
++  };
++  const optional = statusFor("video.example", registered);
++  assert.strictEqual(optional.status.platform, "generic");
++  assert.strictEqual(optional.rate, 1.5);
++
++  const rejected = statusFor("stream.test", registered);
++  assert.strictEqual(rejected.status.platform, "unknown");
++  assert.strictEqual(rejected.rate, 1);
++
++  const local = statusFor("localhost", registered);
++  assert.strictEqual(local.status.platform, "unknown");
++
++  const remoteJellyfin = statusFor("media.example", {
++    id: "jellyfin",
++    label: "Jellyfin",
++    hostPatterns: [],
++    detect({ host }) { return host === "media.example"; },
++    actions: [],
++  });
++  assert.strictEqual(remoteJellyfin.status.platform, "jellyfin");
++}
++
++function testPopupUnknownFrameCountsStayUnavailable() {
++  const elements = new Map();
++  let ready;
++  let poll;
++  let frameCounts = { droppedVideoFrames: null, totalVideoFrames: null };
++  function element(id) {
++    if (!elements.has(id)) {
++      elements.set(id, {
++        id,
++        dataset: {},
++        style: { setProperty() {} },
++        classList: { add() {}, remove() {}, toggle() {} },
++        addEventListener() {},
++        setAttribute() {},
++        querySelector() { return null; },
++      });
++    }
++    return elements.get(id);
++  }
++  const document = {
++    body: { dataset: {} },
++    addEventListener(name, listener) {
++      if (name === "DOMContentLoaded") ready = listener;
++    },
++    getElementById: element,
++    querySelectorAll() { return []; },
++  };
++  const chrome = {
++    runtime: { lastError: null },
++    storage: {
++      sync: { get(keys, callback) { callback({}); }, set() {} },
++    },
++    tabs: {
++      query(query, callback) { callback([{ id: 1 }]); },
++      sendMessage(id, message, callback) {
++        callback({
++          ok: true,
++          settings: { targetSpeed: 1 },
++          status: {
++            platform: "test",
++            platformLabel: "Test",
++            targetSpeed: 1,
++            ...frameCounts,
++          },
++        });
++      },
++    },
++  };
++  loadScripts(
++    ["src/shared/defaults.js", "src/shared/settings.js", "src/popup/popup.js"],
++    {
++      document,
++      chrome,
++      setInterval(callback) { poll = callback; },
++      addEventListener() {},
++    },
++  );
++  ready();
++  assert.strictEqual(element("framesValue").textContent, "unavailable");
++  frameCounts = { droppedVideoFrames: 0, totalVideoFrames: 42 };
++  poll();
++  assert.strictEqual(element("framesValue").textContent, "0 dropped / 42 total");
++}
++
++function testPopupIgnoresOutOfOrderSettingsResponses() {
++  const elements = new Map();
++  const requests = [];
++  let ready;
++  let poll;
++
++  function element(id) {
++    if (!elements.has(id)) {
++      const listeners = new Map();
++      elements.set(id, {
++        id,
++        dataset: {},
++        style: { setProperty() {} },
++        classList: { add() {}, remove() {}, toggle() {} },
++        addEventListener(name, listener) { listeners.set(name, listener); },
++        fire(name) { listeners.get(name)(); },
++        setAttribute() {},
++        querySelector() { return null; },
++      });
++    }
++    return elements.get(id);
++  }
++
++  loadScripts(
++    ["src/shared/defaults.js", "src/shared/settings.js", "src/popup/popup.js"],
++    {
++      document: {
++        body: { dataset: {} },
++        addEventListener(name, listener) {
++          if (name === "DOMContentLoaded") ready = listener;
++        },
++        getElementById: element,
++        querySelectorAll() { return []; },
++      },
++      chrome: {
++        runtime: { lastError: null },
++        storage: {
++          sync: { get(keys, callback) { callback({}); }, set() {} },
++        },
++        tabs: {
++          query(query, callback) { callback([{ id: 1 }]); },
++          sendMessage(id, message, callback) {
++            requests.push({ message, callback });
++          },
++        },
++      },
++      setInterval(callback) { poll = callback; },
++      addEventListener() {},
++    },
++  );
++
++  function respond(index, targetSpeed) {
++    requests[index].callback({
++      ok: true,
++      settings: { targetSpeed },
++      status: { platform: "test", platformLabel: "Test", targetSpeed },
++    });
++  }
++
++  ready();
++  element("speed").value = "1.5";
++  element("speed").fire("input");
++  poll();
++  element("speed").value = "2";
++  element("speed").fire("input");
++
++  respond(3, 2);
++  respond(0, 1);
++  respond(1, 1.5);
++  respond(2, 1.5);
++  assert.strictEqual(element("speed").value, 2);
++
++  poll();
++  respond(4, 2);
++  assert.strictEqual(element("speed").value, 2);
++
++  element("speed").value = "2.5";
++  element("speed").fire("input");
++  requests[5].callback(undefined);
++  poll();
++  respond(6, 1.75);
++  assert.strictEqual(element("speed").value, 1.75);
++}
++
+ function testYouTubeBridgeRegistrationHandshakeAndOriginGuard() {
+   const listeners = [];
+   const responses = [];
+@@ -2117,6 +2371,9 @@ testAutomationSelectorRootsAndQueryCacheAvoidRepeatedScans();
+ testPlatformActionsDedupeSelectorsAtRegistration();
+ testContentInitializationPreservesVideoPreload();
+ testContentSchedulerCoalescesMutationsAndScopesObserver();
++testOptionalSiteDetectionOnlyOnUnregisteredHosts();
++testPopupUnknownFrameCountsStayUnavailable();
++testPopupIgnoresOutOfOrderSettingsResponses();
+ testYouTubeBridgeRegistrationHandshakeAndOriginGuard();
+ testYouTubeSelectorsFromPlayerProbe();
+ testPrimeVideoDetectorAvoidsGeneralAmazonPages();
+diff --git a/src/content/watch-dash.js b/src/content/watch-dash.js
+index 9ea17b5..22c511a 100644
+--- a/src/content/watch-dash.js
++++ b/src/content/watch-dash.js
+@@ -52,34 +52,48 @@
+ 
+   function detectPlatform() {
+     const host = location.hostname.replace(/^www\./, "").toLowerCase();
++    const isRegisteredHost = platforms.some((platform) =>
++      (platform.hostPatterns || []).some(
++        (pattern) => host === pattern || host.endsWith(`.${pattern}`),
++      ),
++    );
+ 
+-    return (
+-      platforms.find((platform) => {
+-        const hostPatterns = platform.hostPatterns || [];
+-        const hostMatches = hostPatterns.some(
+-          (pattern) => host === pattern || host.endsWith(`.${pattern}`),
+-        );
+-        const hasDetector = typeof platform.detect === "function";
++    const detected = platforms.find((platform) => {
++      const hostPatterns = platform.hostPatterns || [];
++      const hostMatches = hostPatterns.some(
++        (pattern) => host === pattern || host.endsWith(`.${pattern}`),
++      );
++      const hasDetector = typeof platform.detect === "function";
+ 
+-        // detector-only platforms are local apps, so their dom probes never need
+-        // to run on regular streaming sites where they cannot match anyway
+-        const detectorAllowed =
+-          hasDetector && (hostPatterns.length > 0 || isLocalAddress(host));
++      // dynamic registration only reaches other hosts after a user grants access
++      const detectorAllowed =
++        hasDetector &&
++        (hostPatterns.length > 0 || isLocalAddress(host) || !isRegisteredHost);
+ 
+-        if (!hostMatches && !detectorAllowed) {
+-          return false;
+-        }
++      if (!hostMatches && !detectorAllowed) {
++        return false;
++      }
+ 
+-        const detectorMatches =
+-          detectorAllowed && runPlatformDetector(platform);
++      const detectorMatches = detectorAllowed && runPlatformDetector(platform);
+ 
+-        if (hasDetector && hostPatterns.length > 0) {
+-          return hostMatches && detectorMatches;
+-        }
++      if (hasDetector && hostPatterns.length > 0) {
++        return hostMatches && detectorMatches;
++      }
+ 
+-        return hostMatches || detectorMatches;
+-      }) || null
+-    );
++      return hostMatches || detectorMatches;
++    });
++
++    if (detected) {
++      return detected;
++    }
++
++    // the static manifest covers registered hosts and loopback; another host
++    // only runs this bundle after explicit per-site activation in the popup
++    if (!isRegisteredHost && !isLocalAddress(host) && media.listVideos().length) {
++      return { id: "generic", label: "HTML5 video", actions: [] };
++    }
++
++    return null;
+   }
+ 
+   function isLocalAddress(host) {
+diff --git a/src/popup/popup.js b/src/popup/popup.js
+index 1916503..2757fa8 100644
+--- a/src/popup/popup.js
++++ b/src/popup/popup.js
+@@ -17,6 +17,8 @@
+   let lastStatusAnnouncement = "";
+   let settingInputs = [];
+   let resetArmTimer = null;
++  let settingsRevision = 0;
++  let pendingSettingsRevision = null;
+ 
+   const elements = {};
+ 
+@@ -145,6 +147,7 @@
+ 
+   function loadSettings() {
+     const api = extensionApis();
++    const loadRevision = settingsRevision;
+     if (!api) {
+       renderSettings();
+       renderDisconnected();
+@@ -155,6 +158,11 @@
+       activeTab = tabs[0] || null;
+ 
+       api.storage.sync.get([storageKey], (result) => {
++        if (loadRevision !== settingsRevision) {
++          refreshStatus();
++          return;
++        }
++
+         if (api.runtime.lastError) {
+           console.warn(
+             "WatchDash could not load settings:",
+@@ -181,14 +189,12 @@
+   function updateSettings(partial) {
+     const api = extensionApis();
+     settings = settingsTools.normalize(Object.assign({}, settings, partial));
++    settingsRevision += 1;
+     renderSettings();
+ 
+     if (api) {
+       scheduleSettingsPersist();
+-      sendToActiveTab(
+-        { type: "watch-dash:set-settings", settings },
+-        refreshFromResponse,
+-      );
++      sendSettingsToActiveTab();
+     }
+   }
+ 
+@@ -278,19 +284,55 @@
+   }
+ 
+   function refreshStatus() {
+-    sendToActiveTab({ type: "watch-dash:get-status" }, refreshFromResponse);
++    const requestedRevision = settingsRevision;
++    const hadPendingSettings = pendingSettingsRevision !== null;
++    sendToActiveTab({ type: "watch-dash:get-status" }, (response) => {
++      refreshFromResponse(
++        response,
++        requestedRevision === settingsRevision &&
++          !hadPendingSettings &&
++          pendingSettingsRevision === null,
++      );
++    });
+   }
+ 
+-  function sendToActiveTab(message, callback) {
++  function sendSettingsToActiveTab() {
++    const requestedRevision = settingsRevision;
++    pendingSettingsRevision = requestedRevision;
++    sendToActiveTab(
++      { type: "watch-dash:set-settings", settings },
++      (response) => {
++        if (requestedRevision !== settingsRevision) {
++          return;
++        }
++
++        pendingSettingsRevision = null;
++        refreshFromResponse(response, true);
++      },
++      () => {
++        if (requestedRevision === settingsRevision) {
++          pendingSettingsRevision = null;
++        }
++      },
++    );
++  }
++
++  function sendToActiveTab(message, callback, onFailure) {
+     const api = extensionApis();
+     if (!api || !activeTab || !activeTab.id) {
+       renderDisconnected();
++      if (onFailure) {
++        onFailure();
++      }
+       return;
+     }
+ 
+     api.tabs.sendMessage(activeTab.id, message, (response) => {
+       if (api.runtime.lastError || !response || !response.ok) {
+         renderDisconnected();
++        if (onFailure) {
++          onFailure();
++        }
+         return;
+       }
+ 
+@@ -298,8 +340,9 @@
+     });
+   }
+ 
+-  function refreshFromResponse(response) {
++  function refreshFromResponse(response, applyResponseSettings) {
+     if (
++      applyResponseSettings &&
+       response.settings &&
+       settingsTools.isSettingsPayload(response.settings)
+     ) {
+@@ -387,8 +430,8 @@
+   }
+ 
+   function renderFramesRow(status) {
+-    const dropped = Number(status.droppedVideoFrames);
+-    const total = Number(status.totalVideoFrames);
++    const dropped = status.droppedVideoFrames;
++    const total = status.totalVideoFrames;
+ 
+     if (!Number.isFinite(dropped) || !Number.isFinite(total)) {
+       setDiagValue(elements.framesValue, "unavailable", "unknown");
+@@ -684,13 +727,11 @@
+     }
+ 
+     settings = imported;
++    settingsRevision += 1;
+     renderSettings();
+     pendingStoredSettings = null;
+     writeSettingsToStorage(settings);
+-    sendToActiveTab(
+-      { type: "watch-dash:set-settings", settings },
+-      refreshFromResponse,
+-    );
++    sendSettingsToActiveTab();
+     showBackupStatus("Settings imported and applied.", false);
+   }
+ 
+@@ -717,13 +758,11 @@
+   function performResetDefaults() {
+     disarmResetDefaults();
+     settings = settingsTools.normalize({});
++    settingsRevision += 1;
+     renderSettings();
+     pendingStoredSettings = null;
+     writeSettingsToStorage(settings);
+-    sendToActiveTab(
+-      { type: "watch-dash:set-settings", settings },
+-      refreshFromResponse,
+-    );
++    sendSettingsToActiveTab();
+     showBackupStatus("All settings restored to defaults.", false);
+   }
+ 

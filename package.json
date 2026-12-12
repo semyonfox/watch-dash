@@ -1,11 +1,11 @@
 {
   "name": "watch-dash",
-  "version": "0.5.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Browser extension for streaming playback speed, auto-skip, next episode, and quality diagnostics.",
+  "description": "Browser extension for playback speed that sticks, YouTube ad fast-forward, and SponsorBlock and Netflix skips.",
   "scripts": {
-    "check": "node scripts/validate-extension.js && node scripts/test-unit.js",
-    "test": "node scripts/test-unit.js"
+    "check": "node scripts/validate-extension.js && node --test scripts/test-unit.js",
+    "test": "node --test scripts/test-unit.js"
   },
   "license": "MIT"
 }
