@@ -78,8 +78,13 @@
   function bindEvents() {
     for (const input of elements.settingInputs) {
       input.addEventListener("change", () => {
+        // Number("") is 0, which would save the field's minimum instead of nothing
+        if (input.type === "number" && !Number.isFinite(input.valueAsNumber)) {
+          renderSettings();
+          return;
+        }
         const value =
-          input.type === "checkbox" ? input.checked : input.type === "number" ? Number(input.value) : input.value;
+          input.type === "checkbox" ? input.checked : input.type === "number" ? input.valueAsNumber : input.value;
         updateSettings({ [input.dataset.setting]: value });
       });
     }
