@@ -102,7 +102,8 @@
     elements.removeSite.addEventListener("click", removeSite);
 
     elements.disableSite.addEventListener("change", () => {
-      const site = activeSite();
+      // the answering frame's host, which on crunchyroll is the player iframe
+      const site = status && status.host;
       if (!site) {
         return;
       }
@@ -249,14 +250,6 @@
     const fill = ((Math.min(max, Math.max(min, rate)) - min) / (max - min)) * 100;
     elements.speedValue.textContent = rate.toFixed(2);
     elements.scrub.parentElement.style.setProperty("--fill", `${fill}%`);
-  }
-
-  function activeSite() {
-    try {
-      return settingsTools.siteKey(new URL(activeTab.url).hostname);
-    } catch {
-      return null;
-    }
   }
 
   function siteMatchPattern() {
