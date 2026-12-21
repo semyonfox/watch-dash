@@ -9,7 +9,7 @@ const sponsorBlock = globalThis.WatchDashSponsorBlock;
 
 chrome.runtime.onInstalled.addListener(() => {
   migrateSettings().catch((error) => console.warn("WatchDash could not migrate settings:", error));
-  reregisterSites().catch((error) => console.warn("WatchDash could not update enabled sites:", error));
+  queueSiteSync();
 });
 
 // v1 kept settings under other names and per-origin speeds inside them, so an
@@ -41,31 +41,46 @@ async function migrateSettings() {
   }
 }
 
-// registrations name their files, so sites enabled under an older bundle
-// (including v1's watchdash_ ids) are registered again with the current one
-async function reregisterSites() {
-  const scripts = await chrome.scripting.getRegisteredContentScripts();
-  const sites = scripts.filter((script) => script.id.startsWith("site:") || script.id.startsWith("watchdash_"));
+// updates clear every dynamic registration but keep granted origins, so the
+// sites the user enabled are rebuilt from the optional origins they granted
+async function syncSites() {
+  const builtIn = new Set(chrome.runtime.getManifest().host_permissions);
+  const { origins = [] } = await chrome.permissions.getAll();
+  const patterns = origins.filter((origin) => !builtIn.has(origin));
+  const stale = (await chrome.scripting.getRegisteredContentScripts())
+    .map((script) => script.id)
+    .filter((id) => id.startsWith("site:") || id.startsWith("watchdash_"));
 
-  const done = new Set();
-  for (const script of sites) {
-    await chrome.scripting.unregisterContentScripts({ ids: [script.id] });
-    const pattern = script.matches[0];
-    if (done.has(pattern)) {
-      continue;
-    }
-    done.add(pattern);
-    await chrome.scripting.registerContentScripts([
-      {
+  if (stale.length) {
+    await chrome.scripting.unregisterContentScripts({ ids: stale });
+  }
+  if (patterns.length) {
+    await chrome.scripting.registerContentScripts(
+      patterns.map((pattern) => ({
         id: `site:${pattern}`,
         matches: [pattern],
         js: [...settingsTools.siteScriptFiles],
         runAt: "document_idle",
         persistAcrossSessions: true,
-      },
-    ]);
+      })),
+    );
   }
 }
+
+// install, permission events and the popup can all ask at once, and two
+// overlapping runs would register the same id twice
+let siteSync = Promise.resolve();
+function queueSiteSync() {
+  siteSync = siteSync
+    .then(syncSites)
+    .catch((error) => console.warn("WatchDash could not update enabled sites:", error));
+  return siteSync;
+}
+
+// firefox closes the popup for the permission prompt, so registering here is
+// what makes the first grant work there
+chrome.permissions.onAdded.addListener(queueSiteSync);
+chrome.permissions.onRemoved.addListener(queueSiteSync);
 
 chrome.commands.onCommand.addListener(async (command) => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -78,7 +93,16 @@ chrome.commands.onCommand.addListener(async (command) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (sender.id !== chrome.runtime.id || !message || message.type !== "watch-dash:sponsorblock") {
+  if (sender.id !== chrome.runtime.id || !message) {
+    return false;
+  }
+
+  if (message.type === "watch-dash:sync-sites") {
+    queueSiteSync().then(() => sendResponse({ ok: true }));
+    return true;
+  }
+
+  if (message.type !== "watch-dash:sponsorblock") {
     return false;
   }
 

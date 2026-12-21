@@ -359,6 +359,32 @@ test("sponsorblock lookups send only a hash prefix and keep valid skip segments"
   assert.ok(!requested[0].includes(videoId));
 });
 
+test("sites the user enabled are registered again after an update clears them", async () => {
+  const listeners = {};
+  const on = (name) => ({ addListener: (listener) => (listeners[name] = listener) });
+  let registered = [{ id: "watchdash_old", matches: ["https://gone.example/*"] }];
+  const chrome = {
+    runtime: { id: "w", getManifest: () => ({ host_permissions: ["*://*.youtube.com/*"] }), onInstalled: on("installed"), onMessage: on("message") },
+    permissions: { getAll: async () => ({ origins: ["*://*.youtube.com/*", "https://jellyfin.lan/*"] }), onAdded: on("added"), onRemoved: on("removed") },
+    scripting: {
+      getRegisteredContentScripts: async () => registered,
+      unregisterContentScripts: async ({ ids }) => (registered = registered.filter((script) => !ids.includes(script.id))),
+      registerContentScripts: async (scripts) => registered.push(...scripts),
+    },
+    storage: { sync: { get: async () => ({}) } },
+    commands: { onCommand: on("command") },
+  };
+  const source = require("node:fs").readFileSync(require.resolve("../src/background/service-worker.js"), "utf8");
+  require("node:vm").runInNewContext(source, { chrome, console, WatchDashSettings: settingsTools, WatchDashSponsorBlock: sponsorBlock });
+
+  // overlapping requests must not register the same id twice
+  listeners.installed();
+  listeners.added();
+  await new Promise((resolve) => listeners.message({ type: "watch-dash:sync-sites" }, { id: "w" }, resolve));
+  assert.deepEqual(registered.map((script) => script.id), ["site:https://jellyfin.lan/*"]);
+  assert.deepEqual([...registered[0].js], [...settingsTools.siteScriptFiles]);
+});
+
 test("sponsorblock treats 404 as no segments", async () => {
   const segments = await sponsorBlock.fetchSegments("aaaaaaaaaaa", ["sponsor"], async () => ({
     status: 404,

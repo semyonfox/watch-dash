@@ -36,6 +36,7 @@
   let activeTab = null;
   let status = null;
   let capturing = null;
+  let granted = false;
 
   async function init() {
     renderCategories();
@@ -281,6 +282,14 @@
       return;
     }
 
+    // access is already there when the tab was open before an install or
+    // update, or after firefox closed the popup for the prompt
+    if (granted) {
+      await chrome.tabs.reload(activeTab.id);
+      window.close();
+      return;
+    }
+
     elements.enableSite.disabled = true;
 
     try {
@@ -288,13 +297,8 @@
         return;
       }
 
-      const id = `site:${pattern}`;
-      const files = [...settingsTools.siteScriptFiles];
-      await chrome.scripting.unregisterContentScripts({ ids: [id] }).catch(() => {});
-      await chrome.scripting.registerContentScripts([
-        { id, matches: [pattern], js: files, runAt: "document_idle", persistAcrossSessions: true },
-      ]);
-      await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files });
+      await chrome.runtime.sendMessage({ type: "watch-dash:sync-sites" });
+      await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files: [...settingsTools.siteScriptFiles] });
       await Promise.all([refreshStatus(), renderSiteAccess()]);
     } catch (error) {
       console.warn("WatchDash could not enable this site:", error);
@@ -310,7 +314,9 @@
     const [registered] = pattern
       ? await chrome.scripting.getRegisteredContentScripts({ ids: [`site:${pattern}`] }).catch(() => [])
       : [];
+    granted = Boolean(pattern) && (await chrome.permissions.contains({ origins: [pattern] }).catch(() => false));
     elements.removeSite.hidden = !registered;
+    elements.enableSite.textContent = granted ? "Reload to enable" : "Enable on this site";
   }
 
   async function removeSite() {
@@ -321,8 +327,8 @@
 
     elements.removeSite.disabled = true;
     try {
-      await chrome.scripting.unregisterContentScripts({ ids: [`site:${pattern}`] });
       await chrome.permissions.remove({ origins: [pattern] });
+      await chrome.runtime.sendMessage({ type: "watch-dash:sync-sites" });
       // scripts already in the tab keep running until it reloads
       await chrome.tabs.reload(activeTab.id);
       window.close();
