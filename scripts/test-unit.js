@@ -57,6 +57,13 @@ test("a site switched off is left alone while others keep working", async () => 
   page.changeSettings({ disabledSites: [] });
   await page.settle();
   assert.equal(video.playbackRate, 2);
+
+  // crunchyroll's player iframe has its own host, but the popup offers the tab's
+  const frame = createPage({ host: "static.crunchyroll.com", stored: { disabledSites: ["crunchyroll.com"] } });
+  frame.addVideo();
+  await frame.settle();
+  assert.equal(frame.message({ type: "watch-dash:status" }).siteDisabled, true);
+  assert.equal(createPage({ host: "notcrunchyroll.com", stored: { disabledSites: ["crunchyroll.com"] } }).message({ type: "watch-dash:status" }).siteDisabled, false);
 });
 
 test("remembered site speed applies when a video starts", async () => {

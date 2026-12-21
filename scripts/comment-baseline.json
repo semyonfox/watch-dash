@@ -2,15 +2,15 @@
   "scripts/check-token-size.js": 1,
   "scripts/fake-page.js": 5,
   "scripts/test-browser.js": 8,
-  "scripts/test-unit.js": 9,
+  "scripts/test-unit.js": 10,
   "scripts/validate-extension.js": 6,
   "src/background/service-worker.js": 9,
   "src/background/sponsorblock.js": 3,
-  "src/content/core.js": 26,
+  "src/content/core.js": 28,
   "src/content/skips.js": 19,
   "src/content/youtube-quality.js": 5,
   "src/content/youtube.js": 17,
   "src/popup/popup.css": 5,
-  "src/popup/popup.js": 8,
+  "src/popup/popup.js": 7,
   "src/shared/settings.js": 13
 }
