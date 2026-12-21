@@ -423,6 +423,13 @@ test("hotkeys step the speed and save it for the site", async () => {
   assert.equal(event.defaultPrevented, true);
   assert.equal(video.playbackRate, 1.1);
   assert.equal(page.local[settingsTools.siteSpeedsKey]["youtube.com"], 1.1);
+
+  // ctrl and cmd with "=" are the browser's zoom in
+  for (const modifier of ["ctrlKey", "metaKey"]) {
+    assert.equal(page.key("=", undefined, { [modifier]: true }).defaultPrevented, false, modifier);
+  }
+  await page.settle();
+  assert.equal(video.playbackRate, 1.1);
 });
 
 test("hotkeys follow custom bindings", async () => {

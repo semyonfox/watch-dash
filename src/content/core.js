@@ -291,7 +291,7 @@
     // "=" is the unshifted "+" key, so the default binding takes both
     const command = match
       ? match[1]
-      : settings.increaseKey === settingsTools.defaults.increaseKey && event.key === "=" && !event.altKey
+      : settings.increaseKey === settingsTools.defaults.increaseKey && settingsTools.matchesHotkey(event, "key:=")
         ? "increase-speed"
         : null;
 
