@@ -6,7 +6,7 @@
   "scripts/validate-extension.js": 6,
   "src/background/service-worker.js": 13,
   "src/background/sponsorblock.js": 3,
-  "src/content/core.js": 29,
+  "src/content/core.js": 30,
   "src/content/skips.js": 19,
   "src/content/youtube-quality.js": 5,
   "src/content/youtube.js": 17,

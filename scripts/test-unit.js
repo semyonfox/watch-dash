@@ -53,6 +53,10 @@ test("a site switched off is left alone while others keep working", async () => 
   const status = page.message({ type: "watch-dash:status" });
   assert.equal(status.siteDisabled, true);
   assert.equal(status.enabled, false);
+  page.message({ type: "watch-dash:command", command: "increase-speed" });
+  await page.settle();
+  assert.deepEqual({ ...page.local[settingsTools.siteSpeedsKey] }, { "youtube.com": 2 });
+  assert.deepEqual(page.toasts, []);
 
   page.changeSettings({ disabledSites: [] });
   await page.settle();

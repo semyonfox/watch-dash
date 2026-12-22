@@ -169,6 +169,11 @@
   }
 
   function setSpeed(rate) {
+    // the page's own hotkeys already do nothing while off, and so do these
+    if (!settings.enabled) {
+      return;
+    }
+
     desiredRate = settingsTools.clampSpeed(rate, desiredRate);
 
     if (settings.rememberSiteSpeed) {
