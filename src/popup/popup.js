@@ -121,6 +121,13 @@
         capturing = capturing === button.dataset.hotkey ? null : button.dataset.hotkey;
         renderSettings();
       });
+      // moving to another field cancels, or its typing would become the binding
+      button.addEventListener("blur", () => {
+        if (capturing === button.dataset.hotkey) {
+          capturing = null;
+          renderSettings();
+        }
+      });
     }
 
     // capture phase so the bind button's own keyboard activation never fires
