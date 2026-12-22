@@ -25,9 +25,10 @@
   const mutedByUs = new Set();
 
   // storedSettings is what the popup saved, settings is what applies on this
-  // site, which differs when the site is switched off
+  // site, which differs when the site is switched off. nothing applies until
+  // storage answers, or an ad showing at load would run on the defaults
   let storedSettings = settingsTools.normalize();
-  let settings = storedSettings;
+  let settings = { ...storedSettings, enabled: false };
   let desiredRate = settings.defaultSpeed;
   let overrideRate = null;
   let adShowing = false;
@@ -168,6 +169,11 @@
   }
 
   function setSpeed(rate) {
+    // the page's own hotkeys already do nothing while off, and so do these
+    if (!settings.enabled) {
+      return;
+    }
+
     desiredRate = settingsTools.clampSpeed(rate, desiredRate);
 
     if (settings.rememberSiteSpeed) {
@@ -196,7 +202,16 @@
 
   function applyAd() {
     const speeding = adShowing && settings.enabled && settings.adSpeedup;
-    overrideRate = speeding ? Math.min(settings.adSpeed, adMaxRate) : null;
+    const next = speeding ? Math.min(settings.adSpeed, adMaxRate) : null;
+
+    // ads often share the content's element, so each side gets its own rounds
+    if (next !== overrideRate) {
+      for (const video of listVideos()) {
+        stateFor(video).conflicts = 0;
+      }
+    }
+
+    overrideRate = next;
     syncAll();
 
     if (!speeding || !settings.adMute) {
@@ -244,7 +259,7 @@
         settings.rememberSiteSpeed && isPlainObject(speeds) ? speeds[host] : undefined;
       desiredRate = settingsTools.clampSpeed(remembered, settings.defaultSpeed);
     } catch {
-      // keep defaults
+      useSettings();
     }
 
     applyAd();
@@ -257,7 +272,9 @@
   }
 
   function siteDisabled() {
-    return storedSettings.disabledSites.includes(host);
+    // a site switched off covers its subdomains, which is where crunchyroll's
+    // player iframe runs while the popup only sees the tab's host
+    return storedSettings.disabledSites.some((site) => host === site || host.endsWith(`.${site}`));
   }
 
   function isPlainObject(value) {
@@ -291,7 +308,7 @@
     // "=" is the unshifted "+" key, so the default binding takes both
     const command = match
       ? match[1]
-      : settings.increaseKey === settingsTools.defaults.increaseKey && event.key === "=" && !event.altKey
+      : settings.increaseKey === settingsTools.defaults.increaseKey && settingsTools.matchesHotkey(event, "key:=")
         ? "increase-speed"
         : null;
 
