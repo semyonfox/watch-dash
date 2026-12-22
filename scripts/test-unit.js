@@ -269,6 +269,13 @@ test("switching WatchDash off mid-ad restores normal speed", async () => {
 
   assert.equal(video.playbackRate, 1);
   assert.equal(video.muted, false);
+
+  // an ad already showing while stored settings load is left alone too
+  const early = createPage({ youtube: true, stored: { enabled: false } });
+  const ad = early.addVideo();
+  early.setAd(true);
+  assert.equal(ad.playbackRate, 1);
+  assert.equal(ad.muted, false);
 });
 
 test("sponsorblock segments are skipped once while playing", async () => {

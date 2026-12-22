@@ -25,9 +25,10 @@
   const mutedByUs = new Set();
 
   // storedSettings is what the popup saved, settings is what applies on this
-  // site, which differs when the site is switched off
+  // site, which differs when the site is switched off. nothing applies until
+  // storage answers, or an ad showing at load would run on the defaults
   let storedSettings = settingsTools.normalize();
-  let settings = storedSettings;
+  let settings = { ...storedSettings, enabled: false };
   let desiredRate = settings.defaultSpeed;
   let overrideRate = null;
   let adShowing = false;
@@ -253,7 +254,7 @@
         settings.rememberSiteSpeed && isPlainObject(speeds) ? speeds[host] : undefined;
       desiredRate = settingsTools.clampSpeed(remembered, settings.defaultSpeed);
     } catch {
-      // keep defaults
+      useSettings();
     }
 
     applyAd();
