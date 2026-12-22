@@ -196,7 +196,16 @@
 
   function applyAd() {
     const speeding = adShowing && settings.enabled && settings.adSpeedup;
-    overrideRate = speeding ? Math.min(settings.adSpeed, adMaxRate) : null;
+    const next = speeding ? Math.min(settings.adSpeed, adMaxRate) : null;
+
+    // ads often share the content's element, so each side gets its own rounds
+    if (next !== overrideRate) {
+      for (const video of listVideos()) {
+        stateFor(video).conflicts = 0;
+      }
+    }
+
+    overrideRate = next;
     syncAll();
 
     if (!speeding || !settings.adMute) {

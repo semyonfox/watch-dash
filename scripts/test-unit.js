@@ -227,10 +227,19 @@ test("youtube ads run at ad speed muted, then restore speed and sound", async ()
   await page.settle();
   assert.equal(video.playbackRate, 16);
 
+  // rounds spent fighting resets during the ad must not leave the content none
+  for (let round = 0; round < 4; round += 1) {
+    page.playerReset(video, 1);
+    await page.settle();
+  }
+
   page.setAd(false);
   await page.settle();
   assert.equal(video.playbackRate, 1.5);
   assert.equal(video.muted, false);
+  page.playerReset(video, 1);
+  await page.settle();
+  assert.equal(video.playbackRate, 1.5);
 });
 
 test("a video muted before the ad stays muted after it", async () => {
