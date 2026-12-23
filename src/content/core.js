@@ -60,6 +60,22 @@
     return Boolean(target && target.localName === "video");
   }
 
+  // media events do not bubble, so listen in the capture phase. videos inside
+  // shadow roots stay invisible to this, which is an accepted gap
+  function onVideoEvent(types, listener) {
+    for (const type of types) {
+      document.addEventListener(
+        type,
+        (event) => {
+          if (isVideo(event.target)) {
+            listener(event.target, type);
+          }
+        },
+        true,
+      );
+    }
+  }
+
   function listVideos() {
     return Array.from(document.querySelectorAll("video"));
   }
@@ -434,60 +450,26 @@
     };
   }
 
-  // media events do not bubble, so listen in the capture phase. videos inside
-  // shadow roots stay invisible to this, which is an accepted gap
-  document.addEventListener(
-    "loadstart",
-    (event) => {
-      if (isVideo(event.target)) {
-        const state = stateFor(event.target);
-        state.loadedAt = Date.now();
-        state.conflicts = 0;
-      }
-    },
-    true,
-  );
+  onVideoEvent(["loadstart"], (video) => {
+    const state = stateFor(video);
+    state.loadedAt = Date.now();
+    state.conflicts = 0;
+  });
 
-  for (const type of ["loadedmetadata", "play"]) {
-    document.addEventListener(
-      type,
-      (event) => {
-        if (isVideo(event.target)) {
-          syncVideo(event.target);
-        }
-      },
-      true,
-    );
-  }
+  onVideoEvent(["loadedmetadata", "play"], syncVideo);
 
-  for (const type of ["seeking", "seeked", "waiting", "playing"]) {
-    document.addEventListener(
-      type,
-      (event) => {
-        if (isVideo(event.target)) {
-          const state = stateFor(event.target);
-          state.playbackEventAt = Date.now();
+  onVideoEvent(["seeking", "seeked", "waiting", "playing"], (video, type) => {
+    const state = stateFor(video);
+    state.playbackEventAt = Date.now();
 
-          // a reset per seek is the player's habit, not a write war, so each
-          // seek gets a fresh set of rounds like a new source does
-          if (type === "seeking") {
-            state.conflicts = 0;
-          }
-        }
-      },
-      true,
-    );
-  }
+    // a reset per seek is the player's habit, not a write war, so each
+    // seek gets a fresh set of rounds like a new source does
+    if (type === "seeking") {
+      state.conflicts = 0;
+    }
+  });
 
-  document.addEventListener(
-    "ratechange",
-    (event) => {
-      if (isVideo(event.target)) {
-        onRateChange(event.target);
-      }
-    },
-    true,
-  );
+  onVideoEvent(["ratechange"], onRateChange);
 
   window.addEventListener("keydown", onKeyDown, true);
 
@@ -530,7 +512,7 @@
       platform = name;
     },
     toast,
-    isVideo,
+    onVideoEvent,
   });
 
   loadStoredState();

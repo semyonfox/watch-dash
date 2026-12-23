@@ -183,30 +183,16 @@
     }
   }
 
-  for (const type of ["loadedmetadata", "play"]) {
-    document.addEventListener(
-      type,
-      (event) => {
-        if (core.isVideo(event.target)) {
-          watchPlayer();
-          loadSegments();
-        }
-      },
-      true,
-    );
-  }
+  core.onVideoEvent(["loadedmetadata", "play"], () => {
+    watchPlayer();
+    loadSegments();
+  });
 
-  document.addEventListener(
-    "timeupdate",
-    (event) => {
-      if (core.isVideo(event.target)) {
-        skipAd(event.target);
-        skipSegment(event.target);
-        scheduleSegment(event.target);
-      }
-    },
-    true,
-  );
+  core.onVideoEvent(["timeupdate"], (video) => {
+    skipAd(video);
+    skipSegment(video);
+    scheduleSegment(video);
+  });
 
   // youtube-quality.js runs in the page and reads the target from here
   function publishQuality() {
