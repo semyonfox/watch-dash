@@ -238,7 +238,7 @@ function splitAdvice(file) {
       extension.startsWith(".ts") ? "move shared types and interfaces into a types file" : "move JSDoc typedefs and shared helpers into their own module",
       extension.endsWith("x") ? "keep one component per file" : "keep each new module to one exported concern",
       ...(file.startsWith("src/content/")
-        ? ["list any new content script in manifest.json and map it in the README Code Shape section"]
+        ? ["list any new content script in manifest.json and describe it in the README's How it works section"]
         : []),
     ];
   }

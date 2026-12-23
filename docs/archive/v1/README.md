@@ -77,7 +77,7 @@ Manifest permissions are limited to:
 
 The first implementation does not copy or patch Netflix player internals. Higher quality playback is started as diagnostics, a target slider, and account/browser guidance because current high-quality forcing techniques are brittle, browser/DRM dependent, and often rely on patched proprietary player bundles.
 
-See [docs/research.md](docs/research.md) for market notes, licensing notes, and the quality roadmap.
+See [research.md](research.md) for market notes, licensing notes, and the quality roadmap.
 
 ## Code Shape
 
