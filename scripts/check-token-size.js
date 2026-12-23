@@ -141,22 +141,26 @@ function checkStaged() {
   return failures.length === 0;
 }
 
-function checkAll() {
+function trackedTextFiles() {
   const files = git(["ls-files", "-z"]).toString().split("\0").filter(Boolean);
-  const baseline = readBaseline();
   const attrSkips = attributeSkips(files, false);
+
+  return files.flatMap((file) => {
+    const fullPath = path.join(root, file);
+    if (attrSkips.has(file) || !fs.existsSync(fullPath)) {
+      return [];
+    }
+    const content = fs.readFileSync(fullPath);
+    return skipReason(file, content.subarray(0, 8000)) ? [] : [{ file, content }];
+  });
+}
+
+function checkAll() {
+  const baseline = readBaseline();
   const failures = [];
   const sizes = {};
 
-  for (const file of files) {
-    const fullPath = path.join(root, file);
-    if (attrSkips.has(file) || !fs.existsSync(fullPath)) {
-      continue;
-    }
-    const content = fs.readFileSync(fullPath);
-    if (skipReason(file, content.subarray(0, 8000))) {
-      continue;
-    }
+  for (const { file, content } of trackedTextFiles()) {
     sizes[file] = content.length;
     const failure = judge(file, content.length, baseline);
     if (failure) {
@@ -282,4 +286,4 @@ function report(failures) {
   );
 }
 
-module.exports = { attributeSkips, skipReason };
+module.exports = { trackedTextFiles };

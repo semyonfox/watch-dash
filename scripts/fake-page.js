@@ -203,9 +203,7 @@ function createPage({
       for (const video of videos) {
         fire(video, "timeupdate");
       }
-      while (timers.length) {
-        timers.shift()();
-      }
+      this.runTimers();
       await this.settle();
     },
     addVideo(options) {
