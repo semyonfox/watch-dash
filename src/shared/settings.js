@@ -45,8 +45,8 @@
     adSpeed: [1, maxSpeed],
   });
 
-  // v1 stored different names under the same storage key. reading them as a
-  // fallback carries an upgrading user's choices over without a migration step
+  // v1 stored different names under the same storage key. the update
+  // migration runs through normalize, so dropping these loses those choices
   const v1Names = Object.freeze({
     defaultSpeed: "targetSpeed",
     adSpeedup: "youtubeAdSpeedup",

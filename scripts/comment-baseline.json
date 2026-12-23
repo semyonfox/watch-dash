@@ -13,7 +13,7 @@
   "src/content/skips.js": 21,
   "src/content/youtube-quality.js": 5,
   "src/content/youtube.js": 17,
-  "src/popup/popup.css": 5,
+  "src/popup/popup.css": 2,
   "src/popup/popup.js": 11,
   "src/shared/settings.js": 13
 }

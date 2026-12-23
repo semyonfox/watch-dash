@@ -67,8 +67,6 @@ input {
   padding: 14px 14px 16px;
 }
 
-/* header */
-
 .head {
   display: flex;
   align-items: center;
@@ -174,8 +172,6 @@ body[data-connected="true"] .led {
 .switch-power:checked::after {
   transform: translateX(18px);
 }
-
-/* transport */
 
 .transport {
   position: relative;
@@ -371,8 +367,6 @@ kbd {
   background: var(--amber);
   color: var(--bg);
 }
-
-/* channel strips */
 
 .strip {
   display: grid;
