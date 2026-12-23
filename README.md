@@ -73,6 +73,6 @@ npx playwright-core install chromium-headless-shell
 npm run check
 ```
 
-`npm run check` validates the manifest and file references, enforces the file size and comment baselines, then runs two suites. `scripts/test-unit.js` runs the real content scripts inside a fake page in Node, so speed handling, ad handling and segment skipping are exercised through media events. `scripts/test-browser.js` runs them in headless Chromium against real video elements, for behaviour a fake page can't prove, such as YouTube's skip button and players that reset speed after a seek. There's no build step: the files in this folder are the extension.
+`npm run check` validates the manifest and file references, enforces the file size and comment baselines, then runs the Node and browser suites. The Node suites run the real scripts against a fake page: `scripts/test-playback.js` covers speed, hotkeys and ad speed, `scripts/test-skips.js` covers skip buttons, streaming ads and SponsorBlock, and `scripts/test-settings.js` covers stored settings and enabled sites. `scripts/test-browser.js` runs the content scripts in headless Chromium against real video elements, for behaviour a fake page can't prove, such as YouTube's skip button and players that reset speed after a seek. There's no build step: the files in this folder are the extension.
 
 `npm install` also points Git at `.githooks/`, whose pre-commit hook blocks staged files over 5,000 tokens (bytes / 4). Files already over the limit are listed in `scripts/token-size-baseline.json` and may only shrink.
