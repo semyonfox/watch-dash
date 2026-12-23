@@ -24,6 +24,7 @@ function createPage({
   segments = [],
   markup = {},
 } = {}) {
+  const href = url || `https://${host}/watch?v=dQw4w9WgXcQ`;
   const listeners = {};
   const keyListeners = [];
   const queue = [];
@@ -89,7 +90,7 @@ function createPage({
   const context = vm.createContext({
     console,
     URL,
-    location: { hostname: host, href: url || `https://${host}/watch?v=dQw4w9WgXcQ` },
+    location: { hostname: host, href, pathname: new URL(href).pathname },
     navigator: { userActivation: { isActive: false } },
     setTimeout: (callback) => timers.push(callback),
     clearTimeout: () => {},

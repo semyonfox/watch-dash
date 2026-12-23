@@ -429,6 +429,20 @@ test("netflix skip buttons are clicked once and only when their setting is on", 
   assert.equal(page.message({ type: "watch-dash:status" }).platform, "Netflix");
 });
 
+test("amazon counts as Prime Video only on its video pages", async () => {
+  for (const [url, clicks] of [
+    ["https://www.amazon.co.uk/gp/video/detail/B1", 1],
+    ["https://www.amazon.de/-/en/gp/video/detail/B1", 1],
+    ["https://www.amazon.com/dp/B1", 0],
+    ["https://www.amazon.com.evil.test/gp/video/detail/B1", 0],
+  ]) {
+    const page = createPage({ host: new URL(url).hostname, url, skips: true });
+    const skip = page.addElement(".atvwebplayersdk-skipelement-button");
+    await page.check();
+    assert.equal(skip.clicks, clicks, url);
+  }
+});
+
 test("a shared skip button is matched by its text", async () => {
   const page = createPage({ host: "play.max.com", skips: true, stored: { skipRecap: false } });
   page.addVideo();
