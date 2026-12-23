@@ -1,6 +1,6 @@
 {
   "scripts/check-token-size.js": 1,
-  "scripts/fake-page.js": 5,
+  "scripts/fake-page.js": 6,
   "scripts/test-browser.js": 8,
   "scripts/test-unit.js": 13,
   "scripts/validate-extension.js": 6,
@@ -11,6 +11,6 @@
   "src/content/youtube-quality.js": 5,
   "src/content/youtube.js": 17,
   "src/popup/popup.css": 5,
-  "src/popup/popup.js": 10,
+  "src/popup/popup.js": 11,
   "src/shared/settings.js": 13
 }

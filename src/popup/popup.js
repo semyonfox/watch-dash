@@ -23,6 +23,7 @@
     scrub: document.getElementById("scrub"),
     enableSite: document.getElementById("enableSite"),
     removeSite: document.getElementById("removeSite"),
+    siteError: document.getElementById("siteError"),
     disableSite: document.getElementById("disableSite"),
     presets: document.getElementById("presets"),
     keyHints: document.getElementById("keyHints"),
@@ -283,32 +284,53 @@
     }
   }
 
+  async function syncSites() {
+    const response = await chrome.runtime.sendMessage({ type: "watch-dash:sync-sites" });
+    return Boolean(response && response.ok);
+  }
+
+  function showSiteError(text) {
+    elements.siteError.textContent = text;
+    elements.siteError.hidden = !text;
+  }
+
   async function enableSite() {
     const pattern = siteMatchPattern();
     if (!pattern || !activeTab || !activeTab.id) {
       return;
     }
 
-    // access is already there when the tab was open before an install or
-    // update, or after firefox closed the popup for the prompt
-    if (granted) {
-      await chrome.tabs.reload(activeTab.id);
-      window.close();
-      return;
-    }
-
+    showSiteError("");
     elements.enableSite.disabled = true;
 
     try {
+      // access is already there when the tab was open before an install or
+      // update, after firefox closed the popup for the prompt, or when an
+      // earlier registration failed, which only another sync can repair
+      if (granted) {
+        const synced = await syncSites();
+        await chrome.tabs.reload(activeTab.id);
+        if (synced) {
+          window.close();
+        } else {
+          showSiteError("WatchDash couldn't register your enabled sites. Try again.");
+        }
+        return;
+      }
+
       if (!(await chrome.permissions.request({ origins: [pattern] }))) {
         return;
       }
 
-      await chrome.runtime.sendMessage({ type: "watch-dash:sync-sites" });
+      const synced = await syncSites();
       await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files: [...settingsTools.siteScriptFiles] });
       await Promise.all([refreshStatus(), renderSiteAccess()]);
+      if (!synced) {
+        showSiteError("WatchDash is on in this tab, but couldn't stay enabled here. Reload the page and try again.");
+      }
     } catch (error) {
       console.warn("WatchDash could not enable this site:", error);
+      showSiteError("WatchDash couldn't be enabled on this site.");
     } finally {
       elements.enableSite.disabled = false;
     }
@@ -332,15 +354,19 @@
       return;
     }
 
+    showSiteError("");
     elements.removeSite.disabled = true;
     try {
       await chrome.permissions.remove({ origins: [pattern] });
-      await chrome.runtime.sendMessage({ type: "watch-dash:sync-sites" });
+      if (!(await syncSites())) {
+        throw new Error("the site registration was not updated");
+      }
       // scripts already in the tab keep running until it reloads
       await chrome.tabs.reload(activeTab.id);
       window.close();
     } catch (error) {
       console.warn("WatchDash could not remove this site:", error);
+      showSiteError("WatchDash couldn't finish removing this site. Try again.");
       elements.removeSite.disabled = false;
     }
   }

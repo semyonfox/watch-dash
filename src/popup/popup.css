@@ -560,6 +560,11 @@ select.num {
   cursor: pointer;
 }
 
+.alert {
+  color: var(--tally);
+  font-size: 12px;
+}
+
 .unlink:hover {
   border-color: var(--tally);
   color: var(--ink);
@@ -573,9 +578,9 @@ select.num {
   .deck > :nth-child(2) { animation-delay: 30ms; }
   .deck > :nth-child(3) { animation-delay: 60ms; }
   .deck > :nth-child(5) { animation-delay: 90ms; }
-  .deck > :nth-child(6) { animation-delay: 120ms; }
-  .deck > :nth-child(7) { animation-delay: 150ms; }
-  .deck > :nth-child(8) { animation-delay: 180ms; }
+  .deck > :nth-child(7) { animation-delay: 120ms; }
+  .deck > :nth-child(8) { animation-delay: 150ms; }
+  .deck > :nth-child(9) { animation-delay: 180ms; }
 }
 
 @keyframes rise {
