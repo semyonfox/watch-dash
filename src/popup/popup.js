@@ -226,10 +226,10 @@
   }
 
   function renderStatus() {
-    const connected = Boolean(status);
+    const connected = Boolean(status && status.playerPage);
     document.body.dataset.connected = String(connected);
     elements.speedPanel.hidden = !connected;
-    elements.enableSite.hidden = connected || !siteMatchPattern();
+    elements.enableSite.hidden = Boolean(status) || !siteMatchPattern();
 
     if (!connected) {
       elements.platform.textContent = "Not active on this page";

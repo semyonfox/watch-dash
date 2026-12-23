@@ -49,7 +49,7 @@ Rebind or turn off each one under **General** in the popup. Bindings with Alt re
 
 ## Sites
 
-Speed control runs on Netflix, Prime Video/Amazon, Disney+, Max, Hulu, Apple TV+, Peacock, Paramount+, YouTube, Crunchyroll, Tubi, The Roku Channel, Pluto TV, Adult Swim and localhost. On any other site, click **Enable on this site** in the popup. That grants access to that one origin and registers the speed core and skips table there. **Remove access to this site** takes it away again. **Off on this site** stops WatchDash on any site without removing access.
+Speed control runs on Netflix, Prime Video (including the video pages of Amazon's shops), Disney+, Max, Hulu, Apple TV+, Peacock, Paramount+, YouTube, Crunchyroll, Tubi, The Roku Channel, Pluto TV, Adult Swim and localhost. On any other site, click **Enable on this site** in the popup. That grants access to that one origin and registers the speed core and skips table there. **Remove access to this site** takes it away again. **Off on this site** stops WatchDash on any site without removing access.
 
 ## Privacy
 

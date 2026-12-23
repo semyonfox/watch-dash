@@ -24,11 +24,13 @@
   const settingsListeners = [];
   const mutedByUs = new Set();
 
-  // storedSettings is what the popup saved, settings is what applies on this
-  // site, which differs when the site is switched off. nothing applies until
+  // settings is storedSettings switched off wherever it shouldn't apply, meaning
+  // disabled sites, pages without a player like amazon's shop, and any page until
   // storage answers, or an ad showing at load would run on the defaults
   let storedSettings = settingsTools.normalize();
   let settings = { ...storedSettings, enabled: false };
+  let loaded = false;
+  let playerPage = true;
   let desiredRate = settings.defaultSpeed;
   let overrideRate = null;
   let adShowing = false;
@@ -268,7 +270,24 @@
 
   function useSettings(value) {
     storedSettings = settingsTools.normalize(value);
-    settings = siteDisabled() ? { ...storedSettings, enabled: false } : storedSettings;
+    loaded = true;
+    resolveSettings();
+  }
+
+  function resolveSettings() {
+    const applies = loaded && playerPage && !siteDisabled();
+    settings = applies ? storedSettings : { ...storedSettings, enabled: false };
+  }
+
+  function setPlayerPage(next) {
+    if (next === playerPage) {
+      return;
+    }
+
+    playerPage = next;
+    resolveSettings();
+    applyAd();
+    notifySettings();
   }
 
   function siteDisabled() {
@@ -389,6 +408,7 @@
       platform,
       enabled: settings.enabled,
       siteDisabled: siteDisabled(),
+      playerPage,
       rate: desiredRate,
       adActive: overrideRate !== null,
       videoCount: listVideos().length,
@@ -505,6 +525,7 @@
     getSettings: () => settings,
     onSettings,
     setAd,
+    setPlayerPage,
     setPlatform: (name) => {
       platform = name;
     },

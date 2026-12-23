@@ -138,6 +138,26 @@ test("amazon counts as Prime Video only on its video pages", async () => {
   }
 });
 
+test("speed on amazon follows the page into and out of its video pages", async () => {
+  const url = "https://www.amazon.com/dp/B1";
+  const page = createPage({ host: "www.amazon.com", url, skips: true, siteSpeeds: { "amazon.com": 2 } });
+  const video = page.addVideo();
+  await page.settle();
+  page.fire(video, "play");
+  await page.check();
+  assert.equal(video.playbackRate, 1, "a product video is left alone");
+  assert.equal(page.key("+").defaultPrevented, false);
+  assert.equal(page.message({ type: "watch-dash:status" }).playerPage, false);
+
+  page.context.location.pathname = "/gp/video/detail/B1";
+  await page.check();
+  assert.equal(video.playbackRate, 2);
+
+  page.context.location.pathname = "/dp/B1";
+  await page.check();
+  assert.equal(video.playbackRate, 1);
+});
+
 test("a shared skip button is matched by its text", async () => {
   const page = createPage({ host: "play.max.com", skips: true, stored: { skipRecap: false } });
   page.addVideo();

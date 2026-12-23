@@ -224,9 +224,16 @@
     return findAll(rule.selector).find((element) => isShown(element) && matchesText(rule, element));
   }
 
+  function isPlayerPage() {
+    return !site.path || site.path.test(location.pathname);
+  }
+
   function check() {
     // read on every check, since the page can change path without a load
-    if (site.path && !site.path.test(location.pathname)) {
+    const playerPage = isPlayerPage();
+    core.setPlayerPage(playerPage);
+
+    if (!playerPage) {
       core.setAd(false);
       return;
     }
@@ -368,6 +375,7 @@
     }, shadowPollMs);
   }
 
+  core.setPlayerPage(isPlayerPage());
   core.onSettings(scheduleCheck);
   scheduleCheck();
 })(globalThis);
