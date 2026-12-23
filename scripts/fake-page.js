@@ -41,7 +41,6 @@ function createPage({
 
   const player = {
     classList: { contains: (name) => classes.has(name) },
-    querySelectorAll: () => videos.filter((video) => video.inPlayer),
     querySelector: () => adSkipButton,
     contains: (video) => video.inPlayer,
   };

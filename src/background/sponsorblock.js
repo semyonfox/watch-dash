@@ -80,7 +80,7 @@
     return segments;
   }
 
-  const api = Object.freeze({ fetchSegments, parseSegments, hashPrefix });
+  const api = Object.freeze({ fetchSegments });
   root.WatchDashSponsorBlock = api;
 
   if (typeof module === "object" && module.exports) {
