@@ -1,7 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
-const { attributeSkips, skipReason } = require("./check-token-size.js");
+const { trackedTextFiles } = require("./check-token-size.js");
 
 const root = path.resolve(__dirname, "..");
 const baselineFile = "scripts/comment-baseline.json";
@@ -115,19 +114,11 @@ function countComments(source, extension) {
   return count;
 }
 
-const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
-  .split("\0")
-  .filter(Boolean);
-const skipped = attributeSkips(files, false);
 const counts = {};
-for (const file of files) {
-  if (skipped.has(file) || exemptDirectory.test(file)) continue;
+for (const { file, content } of trackedTextFiles()) {
+  if (exemptDirectory.test(file)) continue;
   const extension = file.startsWith(".githooks/") ? ".sh" : path.extname(file);
   if (![".js", ".cjs", ".mjs", ".css", ".html", ".yml", ".yaml", ".sh"].includes(extension)) continue;
-  const fullPath = path.join(root, file);
-  if (!fs.existsSync(fullPath) || !fs.lstatSync(fullPath).isFile()) continue;
-  const content = fs.readFileSync(fullPath);
-  if (skipReason(file, content.subarray(0, 8000))) continue;
   const count = countComments(content.toString("utf8"), extension);
   if (count > 0) counts[file] = count;
 }

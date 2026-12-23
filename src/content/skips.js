@@ -325,25 +325,19 @@
 
   const pinnedSources = new WeakMap();
 
-  document.addEventListener(
-    "loadedmetadata",
-    (event) => {
-      const video = event.target;
-      const settings = core.getSettings();
+  core.onVideoEvent(["loadedmetadata"], (video) => {
+    const settings = core.getSettings();
 
-      if (
-        site.name === "Netflix" &&
-        core.isVideo(video) &&
-        settings.enabled &&
-        settings.netflixTopBitrate &&
-        pinnedSources.get(video) !== video.currentSrc
-      ) {
-        pinnedSources.set(video, video.currentSrc);
-        pinNetflixBitrate();
-      }
-    },
-    true,
-  );
+    if (
+      site.name === "Netflix" &&
+      settings.enabled &&
+      settings.netflixTopBitrate &&
+      pinnedSources.get(video) !== video.currentSrc
+    ) {
+      pinnedSources.set(video, video.currentSrc);
+      pinNetflixBitrate();
+    }
+  });
 
   // mutations cover prompts that appear while paused, timeupdate covers the rest
   // while playing; both are coalesced into one check
@@ -354,17 +348,7 @@
     attributeFilter: ["class", "style", "hidden", "aria-hidden"],
   });
 
-  for (const type of ["play", "pause", "ended", "timeupdate"]) {
-    document.addEventListener(
-      type,
-      (event) => {
-        if (core.isVideo(event.target)) {
-          scheduleCheck();
-        }
-      },
-      true,
-    );
-  }
+  core.onVideoEvent(["play", "pause", "ended", "timeupdate"], scheduleCheck);
 
   // changes inside shadow roots never reach the observer above
   if (site.shadow) {

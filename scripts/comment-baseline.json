@@ -1,6 +1,7 @@
 {
   "scripts/check-token-size.js": 1,
-  "scripts/fake-page.js": 6,
+  "scripts/fake-page.js": 5,
+  "scripts/fake-worker.js": 1,
   "scripts/test-browser.js": 8,
   "scripts/test-playback.js": 8,
   "scripts/test-settings.js": 1,
@@ -12,7 +13,7 @@
   "src/content/skips.js": 21,
   "src/content/youtube-quality.js": 5,
   "src/content/youtube.js": 17,
-  "src/popup/popup.css": 5,
+  "src/popup/popup.css": 2,
   "src/popup/popup.js": 11,
   "src/shared/settings.js": 13
 }

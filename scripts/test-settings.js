@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const settingsTools = require("../src/shared/settings.js");
-const { createWorker } = require("./fake-page.js");
+const { createWorker } = require("./fake-worker.js");
 
 test("normalize rejects coerced values and unknown categories", () => {
   const settings = settingsTools.normalize({

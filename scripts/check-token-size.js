@@ -141,22 +141,26 @@ function checkStaged() {
   return failures.length === 0;
 }
 
-function checkAll() {
+function trackedTextFiles() {
   const files = git(["ls-files", "-z"]).toString().split("\0").filter(Boolean);
-  const baseline = readBaseline();
   const attrSkips = attributeSkips(files, false);
+
+  return files.flatMap((file) => {
+    const fullPath = path.join(root, file);
+    if (attrSkips.has(file) || !fs.existsSync(fullPath)) {
+      return [];
+    }
+    const content = fs.readFileSync(fullPath);
+    return skipReason(file, content.subarray(0, 8000)) ? [] : [{ file, content }];
+  });
+}
+
+function checkAll() {
+  const baseline = readBaseline();
   const failures = [];
   const sizes = {};
 
-  for (const file of files) {
-    const fullPath = path.join(root, file);
-    if (attrSkips.has(file) || !fs.existsSync(fullPath)) {
-      continue;
-    }
-    const content = fs.readFileSync(fullPath);
-    if (skipReason(file, content.subarray(0, 8000))) {
-      continue;
-    }
+  for (const { file, content } of trackedTextFiles()) {
     sizes[file] = content.length;
     const failure = judge(file, content.length, baseline);
     if (failure) {
@@ -234,7 +238,7 @@ function splitAdvice(file) {
       extension.startsWith(".ts") ? "move shared types and interfaces into a types file" : "move JSDoc typedefs and shared helpers into their own module",
       extension.endsWith("x") ? "keep one component per file" : "keep each new module to one exported concern",
       ...(file.startsWith("src/content/")
-        ? ["list any new content script in manifest.json and map it in the README Code Shape section"]
+        ? ["list any new content script in manifest.json and describe it in the README's How it works section"]
         : []),
     ];
   }
@@ -282,4 +286,4 @@ function report(failures) {
   );
 }
 
-module.exports = { attributeSkips, skipReason };
+module.exports = { trackedTextFiles };
