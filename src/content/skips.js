@@ -53,7 +53,7 @@
     { ...primeVideo, hosts: ["primevideo.com"] },
     {
       ...primeVideo,
-      hosts: ["amazon.com", "amazon.co.uk", "amazon.de", "amazon.fr", "amazon.it", "amazon.es", "amazon.ca", "amazon.com.au", "amazon.co.jp", "amazon.in", "amazon.com.br", "amazon.com.mx", "amazon.nl"],
+      hosts: ["amazon.com", "amazon.co.uk", "amazon.de", "amazon.ca", "amazon.co.jp", "amazon.in", "amazon.com.mx"],
       // the same hosts sell everything else, sometimes behind a language prefix
       path: /^(\/-\/[a-z_]+)?\/(gp\/video|video\/detail|detail|amazonvideo|primevideo)\//i,
     },
