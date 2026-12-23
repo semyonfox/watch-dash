@@ -71,9 +71,13 @@ async function syncSites() {
 // overlapping runs would register the same id twice
 let siteSync = Promise.resolve();
 function queueSiteSync() {
-  siteSync = siteSync
-    .then(syncSites)
-    .catch((error) => console.warn("WatchDash could not update enabled sites:", error));
+  siteSync = siteSync.then(syncSites).then(
+    () => true,
+    (error) => {
+      console.warn("WatchDash could not update enabled sites:", error);
+      return false;
+    },
+  );
   return siteSync;
 }
 
@@ -98,7 +102,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "watch-dash:sync-sites") {
-    queueSiteSync().then(() => sendResponse({ ok: true }));
+    queueSiteSync().then((ok) => sendResponse({ ok }));
     return true;
   }
 

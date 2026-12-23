@@ -4,8 +4,8 @@
   "private": true,
   "description": "Browser extension for playback speed that sticks, YouTube ad fast-forward, and SponsorBlock and Netflix skips.",
   "scripts": {
-    "check": "node scripts/validate-extension.js && node scripts/check-token-size.js --all && node scripts/check-comments.js && node --test scripts/test-unit.js && node scripts/test-browser.js",
-    "test": "node --test scripts/test-unit.js",
+    "check": "node scripts/validate-extension.js && node scripts/check-token-size.js --all && node scripts/check-comments.js && npm test && node scripts/test-browser.js",
+    "test": "node --test scripts/test-playback.js scripts/test-skips.js scripts/test-settings.js",
     "prepare": "git config core.hooksPath .githooks"
   },
   "license": "MIT",

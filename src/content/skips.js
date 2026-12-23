@@ -21,6 +21,17 @@
     adSkip: { settings: ["adSpeedup"], label: "Skipped ad", cooldownMs: 3000 },
   };
 
+  const primeVideo = {
+    name: "Prime Video",
+    buttons: [
+      { kind: "skip", selector: ".atvwebplayersdk-skipelement-button" },
+      { kind: "next", selector: ".atvwebplayersdk-nextupcard-button" },
+      { kind: "adSkip", selector: ".adSkipButton.skippable" },
+    ],
+    ads: [{ selector: ".atvwebplayersdk-ad-timer-remaining-time, .atvwebplayersdk-adtimeindicator-text" }],
+    adMaxRate: 8,
+  };
+
   // none of these players publish skip or ad timestamps, so everything here reads
   // their markup and is the part of WatchDash most likely to break. many selectors
   // come from Multi Skipper (MIT, copyright 2020 Pavel Bucka). " >>> " steps into
@@ -39,16 +50,12 @@
       // unverified: this is the marker Multi Skipper uses on the ad tier
       ads: [{ selector: ".forward-anim" }],
     },
+    { ...primeVideo, hosts: ["primevideo.com"] },
     {
-      name: "Prime Video",
-      hosts: ["primevideo.com", "amazon.com", "amazon.co.uk", "amazon.de", "amazon.fr", "amazon.it", "amazon.es", "amazon.ca", "amazon.com.au", "amazon.co.jp", "amazon.in", "amazon.com.br", "amazon.com.mx", "amazon.nl"],
-      buttons: [
-        { kind: "skip", selector: ".atvwebplayersdk-skipelement-button" },
-        { kind: "next", selector: ".atvwebplayersdk-nextupcard-button" },
-        { kind: "adSkip", selector: ".adSkipButton.skippable" },
-      ],
-      ads: [{ selector: ".atvwebplayersdk-ad-timer-remaining-time, .atvwebplayersdk-adtimeindicator-text" }],
-      adMaxRate: 8,
+      ...primeVideo,
+      hosts: ["amazon.com", "amazon.co.uk", "amazon.de", "amazon.ca", "amazon.co.jp", "amazon.in", "amazon.com.mx"],
+      // the same hosts sell everything else, sometimes behind a language prefix
+      path: /^(\/-\/[a-z_]+)?\/(gp\/video|video\/detail|detail|amazonvideo|primevideo)\//i,
     },
     {
       name: "Disney+",
@@ -179,8 +186,6 @@
     return;
   }
 
-  core.setPlatform(site.name);
-
   const lastClickAt = new Map();
   let checkScheduled = false;
 
@@ -219,7 +224,21 @@
     return findAll(rule.selector).find((element) => isShown(element) && matchesText(rule, element));
   }
 
+  function isPlayerPage() {
+    return !site.path || site.path.test(location.pathname);
+  }
+
   function check() {
+    // read on every check, since the page can change path without a load
+    const playerPage = isPlayerPage();
+    core.setPlayerPage(playerPage);
+
+    if (!playerPage) {
+      core.setAd(false);
+      return;
+    }
+
+    core.setPlatform(site.name);
     const settings = core.getSettings();
 
     core.setAd(
@@ -356,6 +375,7 @@
     }, shadowPollMs);
   }
 
+  core.setPlayerPage(isPlayerPage());
   core.onSettings(scheduleCheck);
   scheduleCheck();
 })(globalThis);
