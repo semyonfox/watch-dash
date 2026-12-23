@@ -113,7 +113,8 @@
       if (!site) {
         return;
       }
-      const others = settings.disabledSites.filter((host) => host !== site);
+      // the entry keeping a subdomain off can be its parent's, so clear that too
+      const others = settings.disabledSites.filter((entry) => !settingsTools.siteCovers(entry, site));
       updateSettings({ disabledSites: elements.disableSite.checked ? [...others, site] : others });
     });
 

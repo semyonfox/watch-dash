@@ -307,9 +307,7 @@
   }
 
   function siteDisabled() {
-    // a site switched off covers its subdomains, which is where crunchyroll's
-    // player iframe runs while the popup only sees the tab's host
-    return storedSettings.disabledSites.some((site) => host === site || host.endsWith(`.${site}`));
+    return storedSettings.disabledSites.some((site) => settingsTools.siteCovers(site, host));
   }
 
   function isPlainObject(value) {

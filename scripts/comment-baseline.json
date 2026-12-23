@@ -9,11 +9,11 @@
   "scripts/validate-extension.js": 6,
   "src/background/service-worker.js": 13,
   "src/background/sponsorblock.js": 3,
-  "src/content/core.js": 30,
+  "src/content/core.js": 28,
   "src/content/skips.js": 21,
   "src/content/youtube-quality.js": 5,
   "src/content/youtube.js": 17,
   "src/popup/popup.css": 2,
-  "src/popup/popup.js": 11,
-  "src/shared/settings.js": 13
+  "src/popup/popup.js": 12,
+  "src/shared/settings.js": 15
 }

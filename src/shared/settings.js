@@ -134,6 +134,12 @@
     return String(hostname || "").toLowerCase().replace(/^www\./, "");
   }
 
+  // a site switched off covers its subdomains, which is where crunchyroll's
+  // player iframe runs while the popup only sees the tab's host
+  function siteCovers(site, host) {
+    return host === site || host.endsWith(`.${site}`);
+  }
+
   function normalizeSites(value) {
     if (!Array.isArray(value)) {
       return [];
@@ -200,6 +206,7 @@
     clampSpeed,
     normalize,
     siteKey,
+    siteCovers,
     matchesHotkey,
     hotkeyFromEvent,
     describeHotkey,
