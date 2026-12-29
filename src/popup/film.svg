@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="146" height="76" viewBox="0 0 146 76" fill="none">
+  <style>
+    .body { fill: #30271f }
+    .edge { stroke: #fff7ec }
+    .foil { fill: #fbaf36 }
+    @media (prefers-color-scheme: dark) {
+      .body { fill: #f7e5cd }
+      .edge { stroke: #251f17 }
+      .foil { fill: #ffba52 }
+    }
+  </style>
+  <g transform="rotate(-9 71 38)">
+    <path class="foil" d="M37 9h86a9 9 0 0 1 9 9v35a7 7 0 0 1-7 7H37z"/>
+    <path class="body" d="M13 18a6 6 0 0 1 6-6h92a7 7 0 0 1 7 7v40a6 6 0 0 1-6 6H19a6 6 0 0 1-6-6z"/>
+    <path class="edge" d="M19 18h94M19 59h94" stroke-width="4" stroke-dasharray="5 6"/>
+    <path class="edge" d="M36 24v29m59-29v29" stroke-width="1.5"/>
+    <path class="foil" d="m52 27 16 11.5L52 50zm17 0 16 11.5L69 50z"/>
+  </g>
+  <path class="foil" d="M1 34h25v3H1zm6 9h15v3H7zm115-12h21v3h-21z"/>
+</svg>

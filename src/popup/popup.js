@@ -13,6 +13,18 @@
   };
 
   const elements = {
+    powerLabel: document.getElementById("powerLabel"),
+    welcome: document.getElementById("welcome"),
+    welcomeTitle: document.getElementById("welcomeTitle"),
+    welcomeHint: document.getElementById("welcomeHint"),
+    speedControls: document.getElementById("speedControls"),
+    readout: document.getElementById("readout"),
+    editSpeed: document.getElementById("editSpeed"),
+    exactForm: document.getElementById("exactForm"),
+    exactRate: document.getElementById("exactRate"),
+    cancelRate: document.getElementById("cancelRate"),
+    rateError: document.getElementById("rateError"),
+    scope: document.getElementById("scope"),
     platform: document.getElementById("platform"),
     speedPanel: document.getElementById("speedPanel"),
     host: document.getElementById("host"),
@@ -53,13 +65,15 @@
 
     renderSettings();
     await Promise.all([refreshStatus(), renderSiteAccess()]);
+    renderStatus();
+    document.querySelector("main").inert = false;
   }
 
   function renderPresets() {
     for (const rate of presets) {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = `${rate}x`;
+      button.textContent = `${rate}×`;
       button.dataset.rate = String(rate);
       button.addEventListener("click", () => setSpeed(rate));
       elements.presets.append(button);
@@ -94,6 +108,33 @@
     elements.categories.addEventListener("change", () => {
       const checked = Array.from(elements.categories.querySelectorAll("input:checked"), (input) => input.value);
       updateSettings({ sponsorBlockCategories: checked });
+    });
+
+    elements.editSpeed.addEventListener("click", () => {
+      elements.exactRate.value = String(status.rate);
+      elements.readout.hidden = true;
+      elements.exactForm.hidden = false;
+      elements.exactRate.focus();
+      elements.exactRate.select();
+    });
+    elements.cancelRate.addEventListener("click", closeEditor);
+    elements.exactForm.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeEditor();
+      }
+    });
+    elements.exactForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const value = elements.exactRate.value.trim().replace(",", ".");
+      const rate = Number(value);
+      if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value) || settingsTools.clampSpeed(rate) !== rate) {
+        elements.rateError.textContent = "Enter a speed in range, for example 1.37.";
+        elements.exactRate.setAttribute("aria-invalid", "true");
+        elements.exactRate.focus();
+        return;
+      }
+      await setSpeed(rate);
     });
 
     elements.decrease.addEventListener("click", () => sendCommand("decrease-speed"));
@@ -159,14 +200,35 @@
     );
   }
 
+  function closeEditor() {
+    const restoreFocus = elements.exactForm.contains(document.activeElement);
+    elements.exactForm.hidden = true;
+    elements.readout.hidden = false;
+    elements.exactRate.removeAttribute("aria-invalid");
+    elements.rateError.textContent = "";
+    if (restoreFocus) elements.editSpeed.focus();
+  }
+
   async function updateSettings(partial) {
-    settings = settingsTools.normalize({ ...settings, ...partial });
+    const previous = settings;
+    const next = settingsTools.normalize({ ...settings, ...partial });
+    settings = next;
+    showSiteError("");
     renderSettings();
-    await chrome.storage.sync.set({ [settingsTools.storageKey]: settings });
+    try {
+      await chrome.storage.sync.set({ [settingsTools.storageKey]: next });
+    } catch {
+      if (settings === next) {
+        settings = previous;
+        renderSettings();
+        showSiteError("Couldn’t save your change. Try again.");
+      }
+    }
     await refreshStatus();
   }
 
   function renderSettings() {
+    elements.powerLabel.textContent = settings.enabled ? "On" : "Off";
     for (const input of elements.settingInputs) {
       const value = settings[input.dataset.setting];
       if (input.type === "checkbox") {
@@ -186,6 +248,7 @@
       const listening = capturing === button.dataset.hotkey;
       button.textContent = listening ? "Press a key" : settingsTools.describeHotkey(settings[button.dataset.hotkey]);
       button.setAttribute("aria-pressed", String(listening));
+      button.setAttribute("aria-label", `${button.previousElementSibling.textContent}, ${button.textContent}`);
     }
 
     const hints = ["increaseKey", "decreaseKey", "resetKey"].map((key) => settingsTools.describeHotkey(settings[key]));
@@ -194,7 +257,6 @@
     );
     elements.keyHints.hidden = !settings.hotkeys;
     elements.keyHints.setAttribute("aria-label", `Hotkeys: ${hints[0]} faster, ${hints[1]} slower, ${hints[2]} reset`);
-    elements.adBadge.textContent = `Ad \u25b8\u25b8 ${settings.adSpeed}x`;
   }
 
   async function sendToTab(message) {
@@ -216,13 +278,18 @@
     renderStatus();
   }
 
-  async function setSpeed(rate) {
-    status = (await sendToTab({ type: "watch-dash:set-speed", rate })) || status;
-    renderStatus();
+  function setSpeed(rate) {
+    return changeSpeed({ type: "watch-dash:set-speed", rate });
   }
 
-  async function sendCommand(command) {
-    status = (await sendToTab({ type: "watch-dash:command", command })) || status;
+  function sendCommand(command) {
+    return changeSpeed({ type: "watch-dash:command", command });
+  }
+
+  async function changeSpeed(message) {
+    closeEditor();
+    status = await sendToTab(message);
+    showSiteError(status ? "" : "The tab didn’t respond. Reload the page and try again.");
     renderStatus();
   }
 
@@ -230,20 +297,37 @@
     const connected = Boolean(status && status.playerPage);
     document.body.dataset.connected = String(connected);
     elements.speedPanel.hidden = !connected;
-    elements.enableSite.hidden = Boolean(status) || !siteMatchPattern();
+    elements.welcome.hidden = connected;
+    elements.enableSite.hidden = Boolean(status) || !siteMatchPattern() || !settings.enabled;
 
     if (!connected) {
-      elements.platform.textContent = "Not active on this page";
+      const canEnable = !elements.enableSite.hidden;
+      elements.welcomeTitle.textContent = !settings.enabled
+        ? "WatchDash is off"
+        : canEnable ? activeSite() : "Open a video";
+      elements.welcomeHint.textContent = !settings.enabled
+        ? "Turn it on above to control playback."
+        : canEnable
+          ? granted ? "Reload the page to connect the player." : "Allow access to this site to change playback speed here."
+          : "Open a video on a supported site, then choose a speed here.";
       return;
     }
 
     const videos = status.videoCount === 1 ? "1 video" : `${status.videoCount} videos`;
-    elements.platform.textContent = status.siteDisabled
-      ? "Off on this site"
-      : status.enabled
-        ? `${status.platform} · ${videos}`
-        : "Off";
+    const available = status.enabled && settings.enabled && !status.siteDisabled;
+    elements.platform.textContent = `${status.platform} · ${status.videoCount ? videos : "No video yet"}`;
+    elements.speedControls.disabled = !available;
     elements.disableSite.checked = Boolean(status.siteDisabled);
+    elements.scope.textContent = !settings.enabled
+      ? "Turn on WatchDash above to change speed."
+      : status.siteDisabled
+        ? "Turn off the site exception below to change speed."
+        : !available
+          ? "Playback controls are unavailable. Reopen the popup to retry."
+          : !status.videoCount
+            ? "Choose a speed for the next video on this page."
+            : settings.rememberSiteSpeed ? "Speed remembered on this site" : "Speed applies to this tab only";
+    if (!available) closeEditor();
 
     const dropped = typeof status.droppedFrames === "number" ? ` · ${status.droppedFrames} dropped frames` : "";
     elements.diagnostics.textContent = status.resolution ? `Decoding ${status.resolution}${dropped}` : "";
@@ -255,15 +339,14 @@
     elements.host.textContent = status.host;
     elements.adBadge.hidden = !status.adActive;
     elements.scrub.value = String(status.rate);
+    elements.editSpeed.setAttribute("aria-label", `Enter exact speed, currently ${status.rate} times`);
     renderRate(status.rate);
   }
 
   function renderRate(rate) {
-    const min = Number(elements.scrub.min);
-    const max = Number(elements.scrub.max);
-    const fill = ((Math.min(max, Math.max(min, rate)) - min) / (max - min)) * 100;
+    elements.speedValue.toggleAttribute("data-wide", rate >= 10);
     elements.speedValue.textContent = rate.toFixed(2);
-    elements.scrub.parentElement.style.setProperty("--fill", `${fill}%`);
+    elements.scrub.setAttribute("aria-valuetext", `${rate} times`);
   }
 
   function activeSite() {
@@ -320,12 +403,14 @@
       }
 
       if (!(await chrome.permissions.request({ origins: [pattern] }))) {
+        showSiteError("Access wasn’t granted. Choose Enable on this site to try again.");
         return;
       }
 
       const synced = await syncSites();
       await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files: [...settingsTools.siteScriptFiles] });
       await Promise.all([refreshStatus(), renderSiteAccess()]);
+      renderStatus();
       if (!synced) {
         showSiteError("WatchDash is on in this tab, but couldn't stay enabled here. Reload the page and try again.");
       }
@@ -372,5 +457,13 @@
     }
   }
 
-  init();
+  init().catch(() => {
+    const main = document.querySelector("main");
+    main.replaceChildren(elements.welcome);
+    main.inert = false;
+    elements.welcome.hidden = false;
+    elements.welcomeTitle.textContent = "Couldn’t load WatchDash";
+    elements.welcomeHint.textContent = "Close the popup and open it again.";
+    elements.enableSite.hidden = true;
+  });
 })();

@@ -9,7 +9,7 @@ Manifest V3 browser extension for Chrome, Edge, Brave and Firefox 128+. It does 
 
 It's meant to replace Multi Skipper, Netflix Speeder and Netflix - higher quality. Those three ship the same data-collection SDK, which uses your logged-in session to pull your name, email and viewing history from each service and upload it. The two Netflix ones do this by default. Multi Skipper holds its features back until you agree to "share anonymous viewing insights". WatchDash has no server and sends nothing except the optional SponsorBlock lookup.
 
-The popup also has speed presets, a per-site off switch, the resolution the browser is decoding with its dropped frames, rebindable page hotkeys and a YouTube quality ceiling. Settings saved by v1 carry over on update, including custom sites, disabled sites, per-site speeds and hotkey bindings.
+The popup also has speed presets, a box for typing an exact speed, a per-site off switch, the resolution the browser is decoding with its dropped frames, rebindable page hotkeys and a YouTube quality ceiling. Settings saved by v1 carry over on update, including custom sites, disabled sites, per-site speeds and hotkey bindings.
 
 v1 tried to cover 15 streaming platforms by polling the page and clicking whatever looked like a button. Every site redesign broke it, and every fix added another heuristic. v2 reacts to the video element's own events and claims less. The v1 docs and audits are in [docs/archive/v1](docs/archive/v1).
 

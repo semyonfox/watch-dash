@@ -108,10 +108,52 @@ async function testSeekResetIsFoughtAfterKeyPress(browser) {
   await page.close();
 }
 
+async function testExactSpeed(browser) {
+  const page = await browser.newPage();
+  const changes = [];
+  await page.exposeFunction("saveRate", (rate) => changes.push(rate));
+  await page.addInitScript(() => {
+    const status = {
+      ok: true, enabled: true, playerPage: true, host: "example.com", platform: "HTML5 video", videoCount: 1, rate: 1,
+    };
+    window.chrome = {
+      storage: { sync: { get: async () => ({}) } },
+      permissions: { contains: async () => true },
+      scripting: { getRegisteredContentScripts: async () => [] },
+      tabs: {
+        query: async () => [{ id: 1, url: "https://example.com/" }],
+        sendMessage: async (id, message) => {
+          if (message.type === "watch-dash:set-speed") {
+            await window.saveRate(message.rate);
+            status.rate = message.rate;
+          }
+          return status;
+        },
+      },
+    };
+  });
+  const popup = require("node:url").pathToFileURL(path.join(root, "src/popup/popup.html"));
+  await page.goto(popup.href);
+  await page.locator("#editSpeed").click();
+  const rate = page.getByLabel("Exact speed", { exact: true });
+  await rate.fill("1.375");
+  await rate.press("Enter");
+  await page.locator("#rateError").waitFor();
+  await rate.press("Escape");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "editSpeed");
+  assert.deepStrictEqual(changes, []);
+  await page.keyboard.press("Enter");
+  await rate.fill("1,37");
+  await rate.press("Enter");
+  await page.getByText("1.37", { exact: true }).waitFor();
+  assert.deepStrictEqual(changes, [1.37]);
+  await page.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
   try {
-    for (const test of [testYouTubeAdEndsWithoutClickingSkip, testSeekResetIsFoughtAfterKeyPress]) {
+    for (const test of [testYouTubeAdEndsWithoutClickingSkip, testSeekResetIsFoughtAfterKeyPress, testExactSpeed]) {
       await test(browser);
       console.log(`ok ${test.name}`);
     }
