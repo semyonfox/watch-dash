@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,166 +9,179 @@
   <body>
     <main class="deck" inert>
       <header class="head">
-        <div class="mark">
-          <img src="../assets/watchdash-mark.png" alt="" width="26" height="26">
-          <h1>Watch<b>Dash</b></h1>
-        </div>
+        <h1><img src="../assets/watchdash-mark.png" alt="" width="26" height="26">WatchDash</h1>
         <label class="power">
           <span id="powerLabel"></span>
-          <input class="switch" data-setting="enabled" type="checkbox" aria-label="WatchDash enabled">
+          <input class="switch" data-setting="enabled" type="checkbox" role="switch" aria-label="WatchDash enabled">
         </label>
       </header>
 
-      <section class="welcome" id="welcome" aria-labelledby="welcomeTitle">
-        <img src="film.svg" alt="" width="146" height="76">
+      <p id="siteError" class="alert" role="alert" hidden></p>
+      <section id="welcome" aria-labelledby="welcomeTitle">
         <h2 id="welcomeTitle">Checking this tab…</h2>
         <p id="welcomeHint"></p>
         <button id="enableSite" class="primary" type="button" hidden>Enable on this site</button>
       </section>
 
-      <section id="speedPanel" aria-label="Playback speed" hidden>
-        <div class="source">
-          <span id="platform"></span>
-          <span id="adBadge" hidden>After the ad</span>
-        </div>
-        <fieldset id="speedControls" aria-label="Change playback speed">
-          <div class="readout-row" id="readout">
-            <button id="decrease" class="key" type="button" aria-label="Slower">&minus;</button>
-            <button id="editSpeed" type="button" title="Enter an exact speed">
-              <span id="speedValue">1.00</span><span class="unit">×</span>
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
-                <path d="m2 14 1-4 8.5-8.5 3 3L6 13zm7.5-10.5 3 3"/>
-              </svg>
-            </button>
-            <button id="increase" class="key" type="button" aria-label="Faster">+</button>
-          </div>
-          <form id="exactForm" hidden>
-            <label for="exactRate">Exact speed</label>
-            <div class="edit-row">
-              <input id="exactRate" inputmode="decimal" autocomplete="off" aria-describedby="rateHint rateError">
-              <button type="submit" class="primary">Apply</button>
-              <button type="button" id="cancelRate">Cancel</button>
+      <section id="speedPanel" aria-label="Playback" hidden>
+        <fieldset id="speedControls" aria-label="Playback speed">
+          <div class="display">
+            <div class="source">
+              <strong id="platform"></strong>
+              <span id="activity" role="status"></span>
             </div>
-            <p class="fine" id="rateHint">0.25× to 16×, up to two decimal places</p>
-            <p class="alert" id="rateError" role="alert"></p>
-          </form>
-          <div class="ruler">
-            <input id="scrub" type="range" min="0.5" max="3" step="0.01" value="1" aria-label="Speed from 0.5 to 3 times">
-            <div class="ruler-labels" aria-hidden="true">
-              <span>0.5</span><span>1</span><span>1.5</span><span>2</span><span>2.5</span><span>3</span>
+            <p id="notice" hidden></p>
+            <div class="readout-row" id="readout">
+              <button id="decrease" class="key" type="button" aria-label="Slower">&minus;</button>
+              <button id="editSpeed" type="button" title="Enter an exact speed">
+                <span id="speedValue" aria-live="polite">1.00</span><span class="unit">×</span>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m2 14 1-4 8.5-8.5 3 3L6 13zm7.5-10.5 3 3"/>
+                </svg>
+              </button>
+              <button id="increase" class="key" type="button" aria-label="Faster">+</button>
+            </div>
+            <form id="exactForm" hidden>
+              <label for="exactRate">Exact speed</label>
+              <div class="edit-row">
+                <input id="exactRate" inputmode="decimal" autocomplete="off" aria-describedby="rateHint rateError">
+                <button type="submit" class="primary">Apply</button>
+                <button type="button" id="cancelRate">Cancel</button>
+              </div>
+              <p class="fine" id="rateHint">0.25× to 16×, up to two decimal places</p>
+              <p class="alert" id="rateError" role="alert"></p>
+            </form>
+            <div class="ruler">
+              <input id="scrub" type="range" min="0.5" max="3" step="0.01" value="1" aria-label="Playback speed">
+              <div id="scale" aria-hidden="true">
+                <span>0.5</span><span>1</span><span>1.5</span><span>2</span><span>2.5</span><span>3</span>
+              </div>
             </div>
           </div>
           <div id="presets" role="group" aria-label="Speed presets"></div>
         </fieldset>
-        <p id="scope" class="fine"></p>
-        <p id="diagnostics" class="fine"></p>
+
+        <dl id="diagnostics" aria-label="Video diagnostics" hidden>
+          <div><dt>Decoding</dt><dd id="resolution"></dd></div>
+          <div id="frames"><dt>Dropped</dt><dd id="dropped"></dd></div>
+          <div><dt id="modeLabel"></dt><dd id="mode"></dd></div>
+        </dl>
         <label class="row site-row">
-          <span>Off on <bdi id="host"></bdi></span>
-          <input id="disableSite" class="switch" type="checkbox">
+          <span><span id="siteLabel">Use on <bdi id="host"></bdi></span><span id="scope" class="fine"></span></span>
+          <input id="enableHere" class="switch" type="checkbox" role="switch" aria-labelledby="siteLabel" aria-describedby="scope">
         </label>
       </section>
-      <button id="removeSite" class="unlink" type="button" hidden>Remove access to this site</button>
-      <p id="siteError" class="alert" role="alert" hidden></p>
 
-      <details class="strip">
-        <summary>Ads<span>Speed and mute</span></summary>
-        <label class="row">
-          <span>Fast-forward ads</span>
-          <input class="switch" data-setting="adSpeedup" type="checkbox">
-        </label>
-        <label class="row">
-          <span>Mute while fast-forwarding</span>
-          <input class="switch" data-setting="adMute" type="checkbox">
-        </label>
-        <label class="row">
-          <span>Ad speed</span>
-          <input class="num" data-setting="adSpeed" type="number" min="1" max="16" step="1">
-        </label>
-        <p class="fine">Prime, Hulu and Pluto cap ad speed at 8× and Max at 4×.</p>
-      </details>
+      <details id="advanced">
+        <summary>
+          <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M1 5h4m5 0h9M1 15h9m5 0h4"/><circle cx="7.5" cy="5" r="2.5"/><circle cx="12.5" cy="15" r="2.5"/>
+          </svg>
+          Advanced
+        </summary>
+        <section>
+          <h2>Speed</h2>
+          <label class="row">
+            <span>Remember speed per site</span>
+            <input class="switch" data-setting="rememberSiteSpeed" type="checkbox" role="switch">
+          </label>
+          <label class="row">
+            <span>Default speed</span>
+            <input class="num" data-setting="defaultSpeed" type="number" min="0.25" max="16" step="0.05">
+          </label>
+          <label class="row">
+            <span>Speed step</span>
+            <input class="num" data-setting="speedStep" type="number" min="0.05" max="1" step="0.05">
+          </label>
+        </section>
 
-      <details class="strip">
-        <summary>Skips<span>Intros and credits</span></summary>
-        <label class="row">
-          <span>Skip intros</span>
-          <input class="switch" data-setting="skipIntro" type="checkbox">
-        </label>
-        <label class="row">
-          <span>Skip recaps</span>
-          <input class="switch" data-setting="skipRecap" type="checkbox">
-        </label>
-        <label class="row">
-          <span>Next episode during credits</span>
-          <input class="switch" data-setting="autoNext" type="checkbox">
-        </label>
-        <label class="row">
-          <span>Answer &ldquo;still watching?&rdquo;</span>
-          <input class="switch" data-setting="skipStillHere" type="checkbox">
-        </label>
-        <label class="row">
-          <span>Pin top bitrate on Netflix</span>
-          <input class="switch" data-setting="netflixTopBitrate" type="checkbox">
-        </label>
-      </details>
+        <section>
+          <h2>Ads</h2>
+          <label class="row">
+            <span>Fast-forward ads</span>
+            <input class="switch" data-setting="adSpeedup" type="checkbox" role="switch">
+          </label>
+          <label class="row">
+            <span>Mute while fast-forwarding</span>
+            <input class="switch" data-setting="adMute" type="checkbox" role="switch">
+          </label>
+          <label class="row">
+            <span>Ad speed</span>
+            <input class="num" data-setting="adSpeed" type="number" min="1" max="16" step="1">
+          </label>
+          <p class="fine">Prime Video, Hulu and Pluto TV limit ads to 8×. Max limits them to 4×.</p>
+        </section>
 
-      <details class="strip">
-        <summary>YouTube<span>Quality and SponsorBlock</span></summary>
-        <label class="row">
-          <span>Quality ceiling</span>
-          <select class="num" data-setting="youtubeQuality">
-            <option value="auto">Auto</option>
-            <option value="2160">2160p</option>
-            <option value="1440">1440p</option>
-            <option value="1080">1080p</option>
-            <option value="720">720p</option>
-            <option value="480">480p</option>
-          </select>
-        </label>
-        <label class="row">
-          <span>SponsorBlock skips</span>
-          <input class="switch" data-setting="sponsorBlock" type="checkbox">
-        </label>
-        <fieldset id="categories" class="chips">
-          <legend>Segments to skip</legend>
-        </fieldset>
-        <p class="fine">Lookups send sponsor.ajay.app a 4-character hash prefix, never the video ID.</p>
-      </details>
+        <section>
+          <h2>Skips</h2>
+          <label class="row">
+            <span>Skip intros</span>
+            <input class="switch" data-setting="skipIntro" type="checkbox" role="switch">
+          </label>
+          <label class="row">
+            <span>Skip recaps</span>
+            <input class="switch" data-setting="skipRecap" type="checkbox" role="switch">
+          </label>
+          <label class="row">
+            <span>Next episode during credits</span>
+            <input class="switch" data-setting="autoNext" type="checkbox" role="switch">
+          </label>
+          <label class="row">
+            <span>Answer “Still watching?”</span>
+            <input class="switch" data-setting="skipStillHere" type="checkbox" role="switch">
+          </label>
+          <label class="row">
+            <span>Pin top bitrate on Netflix</span>
+            <input class="switch" data-setting="netflixTopBitrate" type="checkbox" role="switch">
+          </label>
+        </section>
 
-      <details class="strip">
-        <summary>General<span>Hotkeys and defaults</span></summary>
-        <label class="row">
-          <span>Hotkeys</span>
-          <span id="keyHints" class="keys"></span>
-          <input class="switch" data-setting="hotkeys" type="checkbox">
-        </label>
-        <label class="row">
-          <span>Remember speed per site</span>
-          <input class="switch" data-setting="rememberSiteSpeed" type="checkbox">
-        </label>
-        <div class="row">
-          <span>Faster</span>
-          <button class="bind" type="button" data-hotkey="increaseKey"></button>
-        </div>
-        <div class="row">
-          <span>Slower</span>
-          <button class="bind" type="button" data-hotkey="decreaseKey"></button>
-        </div>
-        <div class="row">
-          <span>Reset to 1×</span>
-          <button class="bind" type="button" data-hotkey="resetKey"></button>
-        </div>
-        <p class="fine">Click a key, then press the new one. Backspace turns it off, Esc cancels.</p>
-        <label class="row">
-          <span>Default speed</span>
-          <input class="num" data-setting="defaultSpeed" type="number" min="0.25" max="16" step="0.05">
-        </label>
-        <label class="row">
-          <span>Hotkey step</span>
-          <input class="num" data-setting="speedStep" type="number" min="0.05" max="1" step="0.05">
-        </label>
+        <section>
+          <h2>YouTube</h2>
+          <label class="row">
+            <span>Quality ceiling</span>
+            <select class="num" data-setting="youtubeQuality">
+              <option value="auto">Auto</option>
+              <option value="2160">2160p</option>
+              <option value="1440">1440p</option>
+              <option value="1080">1080p</option>
+              <option value="720">720p</option>
+              <option value="480">480p</option>
+            </select>
+          </label>
+          <label class="row">
+            <span>SponsorBlock skips</span>
+            <input class="switch" data-setting="sponsorBlock" type="checkbox" role="switch">
+          </label>
+          <fieldset id="categories">
+            <legend>Segments to skip</legend>
+          </fieldset>
+          <p class="fine">SponsorBlock sends sponsor.ajay.app the first four characters of a hash, never the video ID.</p>
+        </section>
+
+        <section>
+          <h2>Hotkeys</h2>
+          <label class="row">
+            <span>Use page hotkeys</span>
+            <input class="switch" data-setting="hotkeys" type="checkbox" role="switch">
+          </label>
+          <div class="row">
+            <span>Faster</span>
+            <button class="bind" type="button" data-hotkey="increaseKey"></button>
+          </div>
+          <div class="row">
+            <span>Slower</span>
+            <button class="bind" type="button" data-hotkey="decreaseKey"></button>
+          </div>
+          <div class="row">
+            <span>Reset to 1×</span>
+            <button class="bind" type="button" data-hotkey="resetKey"></button>
+          </div>
+          <p class="fine">Select a key, then press a new one. Backspace clears it. Esc cancels.</p>
+        </section>
+        <button id="removeSite" type="button" hidden>Remove access to this site</button>
       </details>
     </main>
-
     <script src="../shared/settings.js"></script>
     <script src="popup.js"></script>
   </body>

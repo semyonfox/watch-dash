@@ -9,7 +9,7 @@ Manifest V3 browser extension for Chrome, Edge, Brave and Firefox 128+. It does 
 
 It's meant to replace Multi Skipper, Netflix Speeder and Netflix - higher quality. Those three ship the same data-collection SDK, which uses your logged-in session to pull your name, email and viewing history from each service and upload it. The two Netflix ones do this by default. Multi Skipper holds its features back until you agree to "share anonymous viewing insights". WatchDash has no server and sends nothing except the optional SponsorBlock lookup.
 
-The popup also has speed presets, a box for typing an exact speed, a per-site off switch, the resolution the browser is decoding with its dropped frames, rebindable page hotkeys and a YouTube quality ceiling. Settings saved by v1 carry over on update, including custom sites, disabled sites, per-site speeds and hotkey bindings.
+Choose a preset, move the slider or click the speed to type an exact value from 0.25× to 16×. The popup shows what the player is doing, the resolution the browser is decoding and how many frames it has dropped. During an ad, the big number is the speed playback will return to. Open **Advanced** to change defaults, ads, skips, YouTube quality and hotkeys. Settings saved by v1 carry over on update, including custom sites, disabled sites, per-site speeds and hotkey bindings.
 
 v1 tried to cover 15 streaming platforms by polling the page and clicking whatever looked like a button. Every site redesign broke it, and every fix added another heuristic. v2 reacts to the video element's own events and claims less. The v1 docs and audits are in [docs/archive/v1](docs/archive/v1).
 
@@ -45,11 +45,11 @@ On a page with a visible video, while not typing:
 - `-` slower
 - `\` reset to 1x
 
-Rebind or turn off each one under **General** in the popup. Bindings with Alt record the physical key, so they work on any layout. Browser-level shortcuts (`Alt+.` and `Alt+,` by default) can be changed at `chrome://extensions/shortcuts`.
+Rebind or turn off each one under **Advanced** in the popup. Bindings with Alt record the physical key, so they work on any layout. Browser-level shortcuts (`Alt+.` and `Alt+,` by default) can be changed at `chrome://extensions/shortcuts`.
 
 ## Sites
 
-Speed control runs on Netflix, Prime Video (including the video pages of Amazon's shops), Disney+, Max, Hulu, Apple TV+, Peacock, Paramount+, YouTube, Crunchyroll, Tubi, The Roku Channel, Pluto TV, Adult Swim and localhost. On any other site, click **Enable on this site** in the popup. That grants access to that one origin and registers the speed core and skips table there. **Remove access to this site** takes it away again. **Off on this site** stops WatchDash on any site without removing access.
+Speed control runs on Netflix, Prime Video (including the video pages of Amazon's shops), Disney+, Max, Hulu, Apple TV+, Peacock, Paramount+, YouTube, Crunchyroll, Tubi, The Roku Channel, Pluto TV, Adult Swim and localhost. On any other site, click **Enable on this site** in the popup. That grants access to that one origin and registers the speed core and skips table there. Turn off the switch next to the site name to pause WatchDash there. To remove the permission, open **Advanced** and choose **Remove access to this site**.
 
 ## Privacy
 
