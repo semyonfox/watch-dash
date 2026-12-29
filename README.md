@@ -15,7 +15,7 @@ v1 tried to cover 15 streaming platforms by polling the page and clicking whatev
 
 ## How it works
 
-`src/content/core.js` runs on every supported site and listens for media events in the capture phase: `loadedmetadata` and `play` to apply your speed, `loadstart`, `seeking`, `seeked`, `waiting` and `playing` to know when the player is busy, and `ratechange`. The core never polls. Each `ratechange` is one of three things:
+`src/content/core.js` listens for media events in the capture phase on every supported site. It applies your speed on `loadedmetadata` and `play`. It tracks `emptied`, `loadstart`, `seeking`, `seeked`, `waiting` and `playing` to tell when the player is busy. A new episode can reset the speed between `emptied` and `loadstart`. The core never polls. It handles three kinds of `ratechange`.
 
 1. The echo of WatchDash's own write. Ignored.
 2. You picking a speed in the site's own menu (the page has a fresh user gesture and the player isn't loading, seeking or buffering). WatchDash follows it for the tab but doesn't save it.

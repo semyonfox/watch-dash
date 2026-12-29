@@ -74,6 +74,10 @@ function createPage({
       return selector === "#movie_player" && this.inPlayer ? player : null;
     }
 
+    checkVisibility() {
+      return true;
+    }
+
     getBoundingClientRect() {
       return { width: 640, height: 360 };
     }

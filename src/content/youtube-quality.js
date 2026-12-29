@@ -19,20 +19,31 @@
     [144, "tiny"],
   ];
 
+  const cappedPlayers = new WeakSet();
+
   function apply() {
     const target = Number(document.documentElement.dataset.watchDashQuality);
     const player = document.getElementById("movie_player");
 
-    if (!target || !player || typeof player.setPlaybackQualityRange !== "function") {
+    if (!player || typeof player.setPlaybackQualityRange !== "function") {
       return;
     }
 
-    const available = typeof player.getAvailableQualityLevels === "function" ? player.getAvailableQualityLevels() : [];
+    if (!target) {
+      if (cappedPlayers.delete(player)) {
+        player.setPlaybackQualityRange("auto", "auto");
+      }
+      return;
+    }
+
+    const available = player.getAvailableQualityLevels?.();
+    if (!Array.isArray(available)) return;
     const level = levels.find(([height, name]) => height <= target && available.includes(name));
 
     // the target is a ceiling, so a 720p video stays at 720p under a 1080p target
-    if (level && player.getPlaybackQuality() !== level[1]) {
+    if (level) {
       player.setPlaybackQualityRange(level[1], level[1]);
+      cappedPlayers.add(player);
     }
   }
 
@@ -51,4 +62,5 @@
     attributes: true,
     attributeFilter: ["data-watch-dash-quality"],
   });
+  apply();
 })();
