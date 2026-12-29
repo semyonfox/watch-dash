@@ -235,3 +235,20 @@ test("hidden ad markers are ignored", async () => {
   assert.equal(video.playbackRate, 1);
   assert.equal(page.message({ type: "watch-dash:status" }).adActive, false);
 });
+
+test("the intro and recap switches apply independently to labelled skip buttons", async () => {
+  for (const [host, selector, text, setting] of [
+    ["www.primevideo.com", ".atvwebplayersdk-skipelement-button", "Skip Intro", "skipIntro"],
+    ["www.primevideo.com", ".atvwebplayersdk-skipelement-button", "Skip Recap", "skipRecap"],
+    ["www.paramountplus.com", "[aria-label='Skip Intro']:not(.disabled)", "Skip Intro", "skipIntro"],
+  ]) {
+    const page = createPage({ host, skips: true, stored: { [setting]: false } });
+    const button = page.addElement(selector, { text });
+    await page.check();
+    assert.equal(button.clicks, 0, `${host} with ${setting} off`);
+
+    page.changeSettings({ [setting]: true });
+    await page.check();
+    assert.equal(button.clicks, 1, `${host} with ${setting} on`);
+  }
+});

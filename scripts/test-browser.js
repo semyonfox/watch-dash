@@ -5,7 +5,7 @@ const { chromium } = require("playwright-core");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const contentScripts = ["src/shared/settings.js", "src/content/core.js", "src/content/youtube.js"].map(read);
+const contentScripts = ["src/shared/settings.js", "src/content/core.js", "src/content/youtube.js"];
 
 // the content scripts only touch storage and messaging, so a small stand-in is
 // enough to run them against real media elements, events and layout
@@ -35,7 +35,7 @@ function serveClip(route) {
   });
 }
 
-async function loadPage(browser, url, body, script) {
+async function loadPage(browser, url, body, script, scripts = contentScripts) {
   const page = await browser.newPage();
   await page.route("**/clip.webm", serveClip);
   await page.route(url, (route) =>
@@ -45,8 +45,8 @@ async function loadPage(browser, url, body, script) {
   await page.addScriptTag({ content: chromeStub });
   await page.addScriptTag({ content: script });
   await page.waitForFunction(() => window.ready === true, null, { timeout: 20000 });
-  for (const source of contentScripts) {
-    await page.addScriptTag({ content: source });
+  for (const file of scripts) {
+    await page.addScriptTag({ content: read(file) });
   }
   return page;
 }
@@ -108,6 +108,75 @@ async function testSeekResetIsFoughtAfterKeyPress(browser) {
   await page.close();
 }
 
+async function testNextEpisodeReusesPlayer(browser) {
+  const page = await loadPage(
+    browser,
+    "http://localhost/player",
+    '<video muted src="/clip.webm"></video><button>Next episode</button>',
+    `const video = document.querySelector("video");
+    document.querySelector("button").onclick = () => {
+      video.src = "/next/clip.webm";
+      video.play();
+    };
+    window.ready = true;`,
+  );
+  await page.waitForFunction(() => document.querySelector("video").playbackRate === 2.5);
+  await page.getByRole("button", { name: "Next episode" }).click();
+  await page.waitForFunction(() => {
+    const video = document.querySelector("video");
+    return video.currentSrc.endsWith("/next/clip.webm") && video.currentTime > 0;
+  });
+  assert.equal(await page.locator("video").evaluate((video) => video.playbackRate), 2.5);
+  await page.close();
+}
+
+async function testNetflixIntro(browser) {
+  const page = await loadPage(
+    browser,
+    "https://www.netflix.com/watch/1",
+    '<button data-uia="player-skip-intro" aria-label="Skip Intro">Skip Intro</button>',
+    'window.ready = true; window.clicks = 0; document.querySelector("button").onclick = () => window.clicks++;',
+    ["src/shared/settings.js", "src/content/core.js", "src/content/skips.js"],
+  );
+  await page.waitForFunction(() => window.clicks > 0);
+  assert.equal(await page.evaluate(() => window.clicks), 1);
+  await page.close();
+}
+
+async function testHiddenPlayerHotkeys(browser) {
+  const page = await loadPage(
+    browser,
+    "http://localhost/player",
+    '<video style="visibility:hidden;width:640px;height:360px"></video>',
+    "window.ready = true;",
+  );
+  const video = page.locator("video");
+  await page.keyboard.press("=");
+  assert.equal(await video.evaluate((v) => v.playbackRate), 2.5);
+  await video.evaluate((v) => v.style.visibility = "visible");
+  await page.keyboard.press("=");
+  assert.equal(await video.evaluate((v) => v.playbackRate), 2.6);
+  await page.close();
+}
+
+async function testYouTubeQuality(browser) {
+  const page = await browser.newPage();
+  await page.setContent('<div id="movie_player"></div>');
+  await page.evaluate(() => {
+    window.ranges = [];
+    const player = document.getElementById("movie_player");
+    player.getAvailableQualityLevels = () => ["hd1440", "hd720", "medium"];
+    player.getPlaybackQuality = () => "hd1440";
+    player.setPlaybackQualityRange = (...range) => window.ranges.push(range);
+    document.documentElement.dataset.watchDashQuality = "1080";
+  });
+  await page.addScriptTag({ content: read("src/content/youtube-quality.js") });
+  assert.deepEqual(await page.evaluate(() => window.ranges), [["hd720", "hd720"]]);
+  await page.evaluate(() => document.documentElement.dataset.watchDashQuality = "");
+  assert.deepEqual(await page.evaluate(() => window.ranges.at(-1)), ["auto", "auto"]);
+  await page.close();
+}
+
 async function testExactSpeed(browser) {
   const page = await browser.newPage();
   const changes = [];
@@ -153,7 +222,15 @@ async function testExactSpeed(browser) {
 (async () => {
   const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
   try {
-    for (const test of [testYouTubeAdEndsWithoutClickingSkip, testSeekResetIsFoughtAfterKeyPress, testExactSpeed]) {
+    for (const test of [
+      testYouTubeAdEndsWithoutClickingSkip,
+      testSeekResetIsFoughtAfterKeyPress,
+      testNextEpisodeReusesPlayer,
+      testNetflixIntro,
+      testHiddenPlayerHotkeys,
+      testYouTubeQuality,
+      testExactSpeed,
+    ]) {
       await test(browser);
       console.log(`ok ${test.name}`);
     }
