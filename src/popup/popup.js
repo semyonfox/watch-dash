@@ -13,35 +13,8 @@
   };
 
   const elements = {
-    powerLabel: document.getElementById("powerLabel"),
-    welcome: document.getElementById("welcome"),
-    welcomeTitle: document.getElementById("welcomeTitle"),
-    welcomeHint: document.getElementById("welcomeHint"),
-    speedControls: document.getElementById("speedControls"),
-    readout: document.getElementById("readout"),
-    editSpeed: document.getElementById("editSpeed"),
-    exactForm: document.getElementById("exactForm"),
-    exactRate: document.getElementById("exactRate"),
-    cancelRate: document.getElementById("cancelRate"),
-    rateError: document.getElementById("rateError"),
-    scope: document.getElementById("scope"),
-    platform: document.getElementById("platform"),
-    speedPanel: document.getElementById("speedPanel"),
-    host: document.getElementById("host"),
-    speedValue: document.getElementById("speedValue"),
-    adBadge: document.getElementById("adBadge"),
-    decrease: document.getElementById("decrease"),
-    increase: document.getElementById("increase"),
-    scrub: document.getElementById("scrub"),
-    enableSite: document.getElementById("enableSite"),
-    removeSite: document.getElementById("removeSite"),
-    siteError: document.getElementById("siteError"),
-    disableSite: document.getElementById("disableSite"),
-    presets: document.getElementById("presets"),
-    keyHints: document.getElementById("keyHints"),
-    diagnostics: document.getElementById("diagnostics"),
+    ...Object.fromEntries(Array.from(document.querySelectorAll("[id]"), (element) => [element.id, element])),
     bindButtons: Array.from(document.querySelectorAll("[data-hotkey]")),
-    categories: document.getElementById("categories"),
     settingInputs: Array.from(document.querySelectorAll("[data-setting]")),
   };
 
@@ -67,6 +40,7 @@
     await Promise.all([refreshStatus(), renderSiteAccess()]);
     renderStatus();
     document.querySelector("main").inert = false;
+    setInterval(followPlayback, 1000);
   }
 
   function renderPresets() {
@@ -149,14 +123,24 @@
     elements.enableSite.addEventListener("click", enableSite);
     elements.removeSite.addEventListener("click", removeSite);
 
-    elements.disableSite.addEventListener("change", () => {
+    elements.advanced.addEventListener("toggle", () => {
+      window.scrollTo(0, 0);
+      if (!elements.advanced.open && elements.advanced.getBoundingClientRect().bottom > innerHeight) {
+        const speed = elements.exactForm.hidden ? elements.editSpeed : elements.exactRate;
+        const power = document.querySelector('[data-setting="enabled"]');
+        const target = elements.speedPanel.hidden || elements.speedControls.disabled ? power : speed;
+        target.focus();
+      }
+    });
+
+    elements.enableHere.addEventListener("change", () => {
       const site = activeSite();
       if (!site) {
         return;
       }
       // the entry keeping a subdomain off can be its parent's, so clear that too
       const others = settings.disabledSites.filter((entry) => !settingsTools.siteCovers(entry, site));
-      updateSettings({ disabledSites: elements.disableSite.checked ? [...others, site] : others });
+      updateSettings({ disabledSites: elements.enableHere.checked ? others : [...others, site] });
     });
 
     for (const button of elements.bindButtons) {
@@ -250,13 +234,6 @@
       button.setAttribute("aria-pressed", String(listening));
       button.setAttribute("aria-label", `${button.previousElementSibling.textContent}, ${button.textContent}`);
     }
-
-    const hints = ["increaseKey", "decreaseKey", "resetKey"].map((key) => settingsTools.describeHotkey(settings[key]));
-    elements.keyHints.replaceChildren(
-      ...hints.map((hint) => Object.assign(document.createElement("kbd"), { textContent: hint })),
-    );
-    elements.keyHints.hidden = !settings.hotkeys;
-    elements.keyHints.setAttribute("aria-label", `Hotkeys: ${hints[0]} faster, ${hints[1]} slower, ${hints[2]} reset`);
   }
 
   async function sendToTab(message) {
@@ -294,59 +271,116 @@
   }
 
   function renderStatus() {
-    const connected = Boolean(status && status.playerPage);
-    document.body.dataset.connected = String(connected);
+    const connected = Boolean(status?.playerPage);
     elements.speedPanel.hidden = !connected;
     elements.welcome.hidden = connected;
-    elements.enableSite.hidden = Boolean(status) || !siteMatchPattern() || !settings.enabled;
 
     if (!connected) {
-      const canEnable = !elements.enableSite.hidden;
-      elements.welcomeTitle.textContent = !settings.enabled
-        ? "WatchDash is off"
-        : canEnable ? activeSite() : "Open a video";
-      elements.welcomeHint.textContent = !settings.enabled
-        ? "Turn it on above to control playback."
-        : canEnable
-          ? granted ? "Reload the page to connect the player." : "Allow access to this site to change playback speed here."
-          : "Open a video on a supported site, then choose a speed here.";
+      elements.enableSite.hidden = Boolean(status) || !siteMatchPattern() || !settings.enabled;
+      if (!settings.enabled) {
+        elements.welcomeTitle.textContent = "WatchDash is off";
+        elements.welcomeHint.textContent = "Turn it on above to control playback.";
+      } else if (status) {
+        elements.welcomeTitle.textContent = "Open a Prime Video title";
+        elements.welcomeHint.textContent = "WatchDash leaves Amazon shopping pages alone.";
+      } else if (!elements.enableSite.hidden) {
+        elements.welcomeTitle.textContent = activeSite();
+        elements.welcomeHint.textContent = granted
+          ? "Reload the page to connect to the player."
+          : "Allow access to change playback speed on this site.";
+      } else {
+        elements.welcomeTitle.textContent = "WatchDash can’t run on this page";
+        elements.welcomeHint.textContent = "Open a video on a supported site, then choose a speed here.";
+      }
       return;
     }
 
-    const videos = status.videoCount === 1 ? "1 video" : `${status.videoCount} videos`;
-    const available = status.enabled && settings.enabled && !status.siteDisabled;
-    elements.platform.textContent = `${status.platform} · ${status.videoCount ? videos : "No video yet"}`;
-    elements.speedControls.disabled = !available;
-    elements.disableSite.checked = Boolean(status.siteDisabled);
-    elements.scope.textContent = !settings.enabled
-      ? "Turn on WatchDash above to change speed."
-      : status.siteDisabled
-        ? "Turn off the site exception below to change speed."
-        : !available
-          ? "Playback controls are unavailable. Reopen the popup to retry."
-          : !status.videoCount
-            ? "Choose a speed for the next video on this page."
-            : settings.rememberSiteSpeed ? "Speed remembered on this site" : "Speed applies to this tab only";
-    if (!available) closeEditor();
+    const enabled = settings.enabled && status.enabled && !status.siteDisabled;
+    const ad = enabled && status.adActive;
+    elements.platform.textContent =
+      status.videoCount > 1 ? `${status.platform} · ${status.videoCount} videos` : status.platform;
+    elements.host.textContent = status.host;
+    elements.enableHere.checked = !status.siteDisabled;
+    elements.speedControls.disabled = !enabled;
+    elements.scope.textContent = settings.rememberSiteSpeed ? "Speed remembered on this site" : "Speed for this tab only";
+    if (!enabled) closeEditor();
 
-    const dropped = typeof status.droppedFrames === "number" ? ` · ${status.droppedFrames} dropped frames` : "";
-    elements.diagnostics.textContent = status.resolution ? `Decoding ${status.resolution}${dropped}` : "";
-    elements.diagnostics.hidden = !status.resolution;
+    let activity = status.playbackState || "Waiting";
+    let notice = "";
+    if (!enabled) {
+      activity = "Off";
+      notice = !settings.enabled
+        ? "Turn WatchDash on to use this speed."
+        : status.siteDisabled ? "Use the site switch below to resume." : "Reopen the popup to reconnect.";
+    } else if (!status.videoCount) {
+      activity = "Waiting";
+      notice = "No video found on this page";
+      elements.scope.textContent = "Choose a speed for the next video.";
+    } else if (ad) {
+      activity = status.playbackRate ? `Ad at ${status.playbackRate}×` : "Ad";
+      notice = `${status.muted ? "Ad muted. " : ""}Set the speed for after the ad.`;
+    } else if (status.playbackRate && Math.abs(status.playbackRate - status.rate) > 0.001) {
+      notice = `The player is using ${status.playbackRate}× instead of your chosen speed.`;
+    } else if (!status.resolution) {
+      notice = "Waiting for the video to load.";
+    }
+    elements.activity.dataset.state = ad ? "ad" : activity.toLowerCase();
+    if (elements.activity.textContent !== activity) elements.activity.textContent = activity;
+    elements.notice.textContent = notice;
+    elements.notice.hidden = !notice;
+    renderDiagnostics(enabled);
 
     for (const button of elements.presets.children) {
       button.setAttribute("aria-pressed", String(Math.abs(Number(button.dataset.rate) - status.rate) < 0.001));
     }
-    elements.host.textContent = status.host;
-    elements.adBadge.hidden = !status.adActive;
-    elements.scrub.value = String(status.rate);
     elements.editSpeed.setAttribute("aria-label", `Enter exact speed, currently ${status.rate} times`);
+    renderScale(status.rate);
     renderRate(status.rate);
+  }
+
+  function renderDiagnostics(enabled) {
+    elements.diagnostics.hidden = !status.resolution;
+    if (!status.resolution) return;
+
+    elements.resolution.textContent = status.resolution.replace("x", "×");
+    const count = status.droppedFrames;
+    elements.frames.hidden = typeof count !== "number";
+    elements.dropped.textContent = `${count} ${count === 1 ? "frame" : "frames"}`;
+    const youtube = status.platform === "YouTube";
+    elements.modeLabel.textContent = youtube ? "Ad speed" : "Speed step";
+    elements.mode.textContent = youtube
+      ? enabled && settings.adSpeedup ? `${settings.adSpeed}×${settings.adMute ? " muted" : ""}` : "Off"
+      : `${settings.speedStep}×`;
+  }
+
+  function renderScale(rate) {
+    const [min, max] = rate < 0.5 ? [0.25, 1.5] : rate > 3 ? [1, 16] : [0.5, 3];
+    elements.scrub.min = String(min);
+    elements.scrub.max = String(max);
+    elements.scrub.value = String(rate);
+    for (const [index, label] of Array.from(elements.scale.children).entries()) {
+      label.textContent = String(min + index * (max - min) / 5);
+    }
   }
 
   function renderRate(rate) {
     elements.speedValue.toggleAttribute("data-wide", rate >= 10);
-    elements.speedValue.textContent = rate.toFixed(2);
+    const text = rate.toFixed(2);
+    if (elements.speedValue.textContent !== text) elements.speedValue.textContent = text;
     elements.scrub.setAttribute("aria-valuetext", `${rate} times`);
+  }
+
+  async function followPlayback() {
+    if (document.hidden || !status?.playerPage || elements.advanced.open || !elements.exactForm.hidden) {
+      return;
+    }
+    const previous = status;
+    const next = await sendToTab({ type: "watch-dash:status" });
+    if (!next || previous !== status || elements.scrub.matches(":active")) return;
+    if (Object.keys(next).some((key) => next[key] !== previous[key])) {
+      status = next;
+      renderStatus();
+    }
   }
 
   function activeSite() {
@@ -376,6 +410,7 @@
   function showSiteError(text) {
     elements.siteError.textContent = text;
     elements.siteError.hidden = !text;
+    if (text) elements.siteError.scrollIntoView({ block: "nearest" });
   }
 
   async function enableSite() {

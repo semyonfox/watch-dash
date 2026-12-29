@@ -147,6 +147,14 @@ async function testExactSpeed(browser) {
   await rate.press("Enter");
   await page.getByText("1.37", { exact: true }).waitFor();
   assert.deepStrictEqual(changes, [1.37]);
+
+  for (const speed of ["0.25", "16"]) {
+    await page.locator("#editSpeed").click();
+    await rate.fill(speed);
+    await rate.press("Enter");
+    await page.locator("#speedValue", { hasText: Number(speed).toFixed(2) }).waitFor();
+    assert.equal(await page.getByRole("slider").inputValue(), speed);
+  }
   await page.close();
 }
 

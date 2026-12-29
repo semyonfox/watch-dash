@@ -416,6 +416,7 @@
   }
 
   function status() {
+    const videos = listVideos();
     return {
       ok: true,
       host,
@@ -425,17 +426,17 @@
       playerPage,
       rate: desiredRate,
       adActive: overrideRate !== null,
-      videoCount: listVideos().length,
-      ...playbackQuality(),
+      videoCount: videos.length,
+      ...playbackQuality(videos),
     };
   }
 
   // what the browser actually decodes, which is the honest answer to "am I
   // getting HD" since no site lets an extension force its stream quality
-  function playbackQuality() {
-    const video = listVideos()
-      .filter((candidate) => candidate.videoWidth > 0)
-      .sort((a, b) => b.videoWidth * b.videoHeight - a.videoWidth * a.videoHeight)[0];
+  function playbackQuality(videos) {
+    const video = videos.filter((candidate) => candidate.videoWidth > 0).sort(
+      (a, b) => Number(a.paused) - Number(b.paused) || b.videoWidth * b.videoHeight - a.videoWidth * a.videoHeight,
+    )[0];
 
     if (!video) {
       return { resolution: null, droppedFrames: null };
@@ -443,6 +444,9 @@
 
     const quality = typeof video.getVideoPlaybackQuality === "function" ? video.getVideoPlaybackQuality() : null;
     return {
+      playbackRate: video.playbackRate,
+      playbackState: video.ended ? "Ended" : video.paused ? "Paused" : video.readyState < 3 ? "Buffering" : "Playing",
+      muted: video.muted,
       resolution: `${video.videoWidth}x${video.videoHeight}`,
       droppedFrames: quality ? quality.droppedVideoFrames : null,
     };
