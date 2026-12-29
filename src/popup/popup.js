@@ -241,6 +241,12 @@
       return null;
     }
 
+    const site = activeSite();
+    if (site && settingsTools.siteCovers("crunchyroll.com", site)) {
+      const player = await chrome.tabs.sendMessage(activeTab.id, { ...message, videoOnly: true }).catch(() => null);
+      if (player?.ok) return { ...player, host: site };
+    }
+
     try {
       const response = await chrome.tabs.sendMessage(activeTab.id, message);
       return response && response.ok ? response : null;

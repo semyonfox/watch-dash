@@ -331,8 +331,7 @@
       event.defaultPrevented ||
       event.isComposing ||
       (event.getModifierState && event.getModifierState("AltGraph")) ||
-      isTyping(event) ||
-      !hasVisibleVideo()
+      isTyping(event)
     ) {
       return;
     }
@@ -345,7 +344,7 @@
         ? "increase-speed"
         : null;
 
-    if (!command) {
+    if (!command || !hasVisibleVideo()) {
       return;
     }
 
@@ -370,7 +369,11 @@
   function hasVisibleVideo() {
     return listVideos().some((video) => {
       const rect = video.getBoundingClientRect();
-      return rect.width >= 200 && rect.height >= 100;
+      return (
+        rect.width >= 200 &&
+        rect.height >= 100 &&
+        video.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      );
     });
   }
 
@@ -452,7 +455,8 @@
     };
   }
 
-  onVideoEvent(["loadstart"], (video) => {
+  // replacing src can reset the rate between emptied and loadstart
+  onVideoEvent(["emptied", "loadstart"], (video) => {
     const state = stateFor(video);
     state.loadedAt = Date.now();
     state.conflicts = 0;
@@ -488,8 +492,8 @@
       return false;
     }
 
-    // on all_frames sites, only frames that hold a video should answer the popup
-    if (window !== window.top && !listVideos().length) {
+    // a video in a child frame should answer before an empty parent page
+    if ((message.videoOnly || window !== window.top) && !listVideos().length) {
       return false;
     }
 

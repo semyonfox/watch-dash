@@ -197,8 +197,10 @@
   // youtube-quality.js runs in the page and reads the target from here
   function publishQuality() {
     const settings = core.getSettings();
-    document.documentElement.dataset.watchDashQuality =
-      settings.enabled && settings.youtubeQuality !== "auto" ? settings.youtubeQuality : "";
+    const target = settings.enabled && settings.youtubeQuality !== "auto" ? settings.youtubeQuality : "";
+    if (document.documentElement.dataset.watchDashQuality !== target) {
+      document.documentElement.dataset.watchDashQuality = target;
+    }
   }
 
   core.onSettings(loadSegments);

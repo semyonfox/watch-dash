@@ -14,7 +14,7 @@
   const kinds = {
     intro: { settings: ["skipIntro"], label: "Skipped intro", cooldownMs: 3000 },
     recap: { settings: ["skipRecap"], label: "Skipped recap", cooldownMs: 3000 },
-    // one button for both, and the page doesn't say which one it is
+    // some players give us one unlabelled button for both
     skip: { settings: ["skipIntro", "skipRecap"], label: "Skipped", cooldownMs: 3000 },
     next: { settings: ["autoNext"], label: "Next episode", cooldownMs: 10000 },
     stillHere: { settings: ["skipStillHere"], label: "Kept playing", cooldownMs: 3000 },
@@ -109,7 +109,7 @@
       name: "Paramount+",
       hosts: ["paramountplus.com"],
       buttons: [
-        { kind: "skip", selector: "[aria-label='Skip Intro']:not(.disabled)" },
+        { kind: "intro", selector: "[aria-label='Skip Intro']:not(.disabled)" },
         { kind: "next", selector: ".watch-now-btn" },
       ],
       ads: [{ selector: "[data-role='adContainer'], lima-video, video[title='Advertisement']" }],
@@ -212,16 +212,21 @@
     );
   }
 
-  function matchesText(rule, element) {
-    if (!rule.text) {
-      return true;
-    }
-    const label = element.getAttribute("aria-label") || "";
-    return rule.text.test(`${label} ${element.textContent || ""}`.trim());
+  function buttonText(element) {
+    return `${element.getAttribute("aria-label") || ""} ${element.textContent || ""}`.trim();
   }
 
   function findShown(rule) {
-    return findAll(rule.selector).find((element) => isShown(element) && matchesText(rule, element));
+    return findAll(rule.selector).find(
+      (element) => isShown(element) && (!rule.text || rule.text.test(buttonText(element))),
+    );
+  }
+
+  function skipKind(element) {
+    const text = buttonText(element);
+    if (/\bintro\b/i.test(text)) return "intro";
+    if (/\brecap\b/i.test(text)) return "recap";
+    return "skip";
   }
 
   function isPlayerPage() {
@@ -238,7 +243,6 @@
       return;
     }
 
-    core.setPlatform(site.name);
     const settings = core.getSettings();
 
     core.setAd(
@@ -252,18 +256,19 @@
 
     const now = Date.now();
 
-    for (const [index, button] of site.buttons.entries()) {
-      const kind = kinds[button.kind];
-      if (!kind.settings.some((name) => settings[name]) || now - (lastClickAt.get(index) || 0) < kind.cooldownMs) {
-        continue;
-      }
-
+    for (const button of site.buttons) {
       const element = findShown(button);
       if (!element) {
         continue;
       }
 
-      lastClickAt.set(index, now);
+      const action = button.kind === "skip" ? skipKind(element) : button.kind;
+      const kind = kinds[action];
+      if (!kind.settings.some((name) => settings[name]) || now - (lastClickAt.get(action) || 0) < kind.cooldownMs) {
+        continue;
+      }
+
+      lastClickAt.set(action, now);
       element.click();
       core.toast(kind.label);
     }
@@ -284,7 +289,12 @@
   // netflix's hidden stream menu (ctrl+alt+shift+s) can pin the top bitrate the
   // player was offered. it never adds rungs the browser isn't allowed, so on linux
   // chromium this stays capped at 720p
-  function pinNetflixBitrate(attempt = 0) {
+  function pinNetflixBitrate(video, source, attempt = 0) {
+    const settings = core.getSettings();
+    if (!settings.enabled || !settings.netflixTopBitrate || !video.isConnected || video.currentSrc !== source) {
+      return;
+    }
+
     const override = Array.from(document.querySelectorAll("button")).find(
       (button) => button.textContent.trim() === "Override",
     );
@@ -304,7 +314,7 @@
         );
       }
       if (attempt < bitrateTries) {
-        setTimeout(() => pinNetflixBitrate(attempt + 1), 200);
+        setTimeout(() => pinNetflixBitrate(video, source, attempt + 1), 200);
       }
       return;
     }
@@ -335,7 +345,7 @@
       pinnedSources.get(video) !== video.currentSrc
     ) {
       pinnedSources.set(video, video.currentSrc);
-      pinNetflixBitrate();
+      pinNetflixBitrate(video, video.currentSrc);
     }
   });
 
@@ -359,6 +369,7 @@
     }, shadowPollMs);
   }
 
+  core.setPlatform(site.name);
   core.setPlayerPage(isPlayerPage());
   core.onSettings(scheduleCheck);
   scheduleCheck();

@@ -32,6 +32,18 @@ test("a site switched off is left alone while others keep working", async () => 
   assert.equal(createPage({ host: "notcrunchyroll.com", stored: { disabledSites: ["crunchyroll.com"] } }).message({ type: "watch-dash:status" }).siteDisabled, false);
 });
 
+test("an empty page leaves a player command for the frame with the video", async () => {
+  const page = createPage({ host: "www.crunchyroll.com" });
+  const command = { type: "watch-dash:command", command: "increase-speed", videoOnly: true };
+  await page.settle();
+
+  assert.equal(page.message(command), null);
+  assert.equal(page.message({ type: "watch-dash:status" }).rate, 1);
+  const video = page.addVideo();
+  assert.equal(page.message(command).videoCount, 1);
+  assert.equal(video.playbackRate, 1.1);
+});
+
 test("remembered site speed applies when a video starts", async () => {
   const page = createPage({ siteSpeeds: { "youtube.com": 1.75 } });
   const video = page.addVideo();
